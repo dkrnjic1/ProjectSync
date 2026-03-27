@@ -1,0 +1,7 @@
+package ba.etf.nwt.projectservice.repository;
+
+import ba.etf.nwt.projectservice.entity.Project;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ProjectRepository extends JpaRepository<Project, Long> {
+}
