@@ -11,7 +11,7 @@ public class Role {
     @Column(name = "role_id")
     private Long roleId;
 
-    @Column(name = "name", nullable = false)
+    @Column(name = "name", nullable = false, unique = true)
     private String name;
 
     public Role() {
