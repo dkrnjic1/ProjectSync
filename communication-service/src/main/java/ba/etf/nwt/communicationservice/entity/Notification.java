@@ -1,6 +1,8 @@
 package ba.etf.nwt.communicationservice.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotBlank;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -15,17 +17,18 @@ public class Notification {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
+    @NotBlank(message = "Message cannot be empty")
     @Column(name = "message", nullable = false)
     private String message;
 
     @Column(name = "type", nullable = false)
     private String type;
 
-    @Column(name = "is_read", nullable = false)
-    private Boolean isRead;
+    @Column(name = "is_read")
+    private Boolean isRead = false;
 
-    @Column(name = "created_at", nullable = false)
-    private LocalDateTime createdAt;
+    @Column(name = "created_at")
+    private LocalDateTime createdAt = LocalDateTime.now();
 
     public Notification() {
     }
@@ -52,6 +55,10 @@ public class Notification {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public void setNotificationId(Long notificationId) {
+        this.notificationId = notificationId;
     }
 
     public void setUserId(Long userId) {
