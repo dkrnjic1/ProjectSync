@@ -36,6 +36,8 @@ public class NotificationService {
         return repository.countByUserIdAndIsRead(userId, false);
     }
 
+
+
     public Notification markAsRead(Long id) {
         Notification n = getNotificationById(id);
         n.setIsRead(true);

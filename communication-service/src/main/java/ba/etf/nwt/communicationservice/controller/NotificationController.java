@@ -1,6 +1,8 @@
 package ba.etf.nwt.communicationservice.controller;
 
 import ba.etf.nwt.communicationservice.entity.Notification;
+import ba.etf.nwt.communicationservice.exception.NoUnreadNotificationsException;
+import ba.etf.nwt.communicationservice.exception.UserNotFoundException;
 import ba.etf.nwt.communicationservice.service.NotificationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -35,6 +37,17 @@ public class NotificationController {
 
     @GetMapping("/user/{userId}/unread")
     public ResponseEntity<List<Notification>> getUnreadForUser(@PathVariable Long userId) {
+        /*if (!service.userExists(userId)) {
+            throw new UserNotFoundException(userId);
+        }
+
+        List<Notification> unread = service.getUnreadForUser(userId);
+
+        if (unread.isEmpty()) {
+            throw new NoUnreadNotificationsException(userId);
+        }
+
+        return ResponseEntity.ok(unread);*/
         return ResponseEntity.ok(service.getUnreadForUser(userId));
     }
 

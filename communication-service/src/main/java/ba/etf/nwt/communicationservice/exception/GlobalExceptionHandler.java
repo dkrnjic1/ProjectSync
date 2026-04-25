@@ -24,4 +24,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleOtherExceptions(Exception ex) {
         return new ResponseEntity<>(Map.of("error", "server", "message", ex.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
     }
+    @ExceptionHandler(UserNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleUserNotFound(UserNotFoundException ex) {
+        return new ResponseEntity<>(Map.of("error", "server", "message", ex.getMessage()), HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(NoUnreadNotificationsException.class)
+    public ResponseEntity<Map<String, String>> handleNoUnreadNotifications(NoUnreadNotificationsException ex) {
+        return new ResponseEntity<>(Map.of("error", "server", "message", ex.getMessage()), HttpStatus.OK);
+    }
 }
