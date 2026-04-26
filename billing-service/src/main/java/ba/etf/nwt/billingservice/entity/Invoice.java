@@ -76,6 +76,10 @@ public class Invoice {
         return clientComment;
     }
 
+    public void setInvoiceId(Long invoiceId) {
+        this.invoiceId = invoiceId;
+    }
+
     public void setProjectId(Long projectId) {
         this.projectId = projectId;
     }

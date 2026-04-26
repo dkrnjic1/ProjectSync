@@ -62,6 +62,10 @@ public class TimeEntry {
         return workDate;
     }
 
+    public void setTimeEntryId(Long timeEntryId) {
+        this.timeEntryId = timeEntryId;
+    }
+
     public void setProjectId(Long projectId) {
         this.projectId = projectId;
     }

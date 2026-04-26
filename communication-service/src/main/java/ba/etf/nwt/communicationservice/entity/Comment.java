@@ -1,6 +1,8 @@
 package ba.etf.nwt.communicationservice.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotBlank;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -18,11 +20,12 @@ public class Comment {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
+    @NotBlank(message = "Content must not be blank")
     @Column(name = "content", nullable = false)
     private String content;
 
-    @Column(name = "created_at", nullable = false)
-    private LocalDateTime createdAt;
+    @Column(name = "created_at")
+    private LocalDateTime createdAt = LocalDateTime.now();;
 
     public Comment() {
     }
@@ -45,6 +48,10 @@ public class Comment {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public void setCommentId(Long commentId) {
+        this.commentId = commentId;
     }
 
     public void setProjectId(Long projectId) {

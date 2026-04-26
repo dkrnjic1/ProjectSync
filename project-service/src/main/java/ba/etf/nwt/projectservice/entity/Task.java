@@ -1,8 +1,15 @@
 package ba.etf.nwt.projectservice.entity;
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
 import java.util.Date;
 
+@Getter
+@Setter
+@NoArgsConstructor
 @Entity
 @Table(name = "task")
 public class Task {
@@ -34,66 +41,4 @@ public class Task {
     @Column(name = "priority")
     private String priority;
 
-    public Task() {
-    }
-
-    public Long getTaskId() {
-        return taskId;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public Long getProjectId() {
-        return projectId;
-    }
-
-    public Long getAssignedUserId() {
-        return assignedUserId;
-    }
-
-    public Date getDeadline() {
-        return deadline;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public String getPriority() {
-        return priority;
-    }
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
-    }
-
-    public void setAssignedUserId(Long assignedUserId) {
-        this.assignedUserId = assignedUserId;
-    }
-
-    public void setDeadline(Date deadline) {
-        this.deadline = deadline;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
-    }
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    public void setPriority(String priority) {
-        this.priority = priority;
-    }
 }

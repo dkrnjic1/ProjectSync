@@ -2,64 +2,88 @@ package ba.etf.nwt.projectservice;
 
 import ba.etf.nwt.projectservice.entity.Project;
 import ba.etf.nwt.projectservice.entity.Task;
+import ba.etf.nwt.projectservice.entity.TaskDependency;
 import ba.etf.nwt.projectservice.repository.ProjectRepository;
+import ba.etf.nwt.projectservice.repository.TaskDependencyRepository;
 import ba.etf.nwt.projectservice.repository.TaskRepository;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Component;
 
-import java.text.SimpleDateFormat;
+import java.util.Date;
 
-@Configuration
-public class DataInitializer {
+@Component
+public class DataInitializer implements CommandLineRunner {
 
-    @Bean
-    CommandLineRunner initData(ProjectRepository projectRepository, TaskRepository taskRepository) {
-        return args -> {
-            if (projectRepository.count() == 0 && taskRepository.count() == 0) {
-                SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+    private final ProjectRepository projectRepository;
+    private final TaskRepository taskRepository;
+    private final TaskDependencyRepository dependencyRepository;
 
-                Project project = new Project();
-                project.setName("MobileShop Platform");
-                project.setClientId(4L);
-                project.setOwnerUserId(2L);
-                project.setBudget(15000.0);
-                project.setDescription("Razvoj platforme za online narudzbe");
-                project.setDeadline(sdf.parse("2026-06-30"));
-                project.setProgressPercent(35.0);
-                project.setStatus("IN_PROGRESS");
-                project = projectRepository.save(project);
+    public DataInitializer(ProjectRepository projectRepository,
+                           TaskRepository taskRepository,
+                           TaskDependencyRepository dependencyRepository) {
+        this.projectRepository = projectRepository;
+        this.taskRepository = taskRepository;
+        this.dependencyRepository = dependencyRepository;
+    }
 
-                Task task1 = new Task();
-                task1.setTitle("Dizajn baze podataka");
-                task1.setProjectId(project.getProjectId());
-                task1.setAssignedUserId(2L);
-                task1.setDeadline(sdf.parse("2026-04-05"));
-                task1.setStatus("DONE");
-                task1.setDescription("Kreirati pocetni model baze");
-                task1.setPriority("HIGH");
-                taskRepository.save(task1);
+    @Override
+    public void run(String... args) {
 
-                Task task2 = new Task();
-                task2.setTitle("Implementacija login modula");
-                task2.setProjectId(project.getProjectId());
-                task2.setAssignedUserId(3L);
-                task2.setDeadline(sdf.parse("2026-04-10"));
-                task2.setStatus("IN_PROGRESS");
-                task2.setDescription("Backend i validacija prijave");
-                task2.setPriority("HIGH");
-                taskRepository.save(task2);
+        if (projectRepository.count() > 0) {
+            return;
+        }
 
-                Task task3 = new Task();
-                task3.setTitle("Dashboard za klijenta");
-                task3.setProjectId(project.getProjectId());
-                task3.setAssignedUserId(3L);
-                task3.setDeadline(sdf.parse("2026-04-18"));
-                task3.setStatus("TODO");
-                task3.setDescription("Prikaz statusa projekta i zadataka");
-                task3.setPriority("MEDIUM");
-                taskRepository.save(task3);
-            }
-        };
+        Project project = new Project();
+        project.setName("Demo Project");
+        project.setClientId(100L);
+        project.setOwnerUserId(1L);
+        project.setBudget(5000.0);
+        project.setDescription("Demo project description");
+        project.setDeadline(new Date());
+        project.setProgressPercent(0.0);
+        project.setStatus("ACTIVE");
+
+        project = projectRepository.save(project);
+
+        Task task1 = new Task();
+        task1.setTitle("Setup backend");
+        task1.setProjectId(project.getProjectId());
+        task1.setAssignedUserId(2L);
+        task1.setDeadline(new Date());
+        task1.setStatus("TODO");
+        task1.setDescription("Initialize Spring Boot");
+        task1.setPriority("HIGH");
+
+        task1 = taskRepository.save(task1);
+
+        Task task2 = new Task();
+        task2.setTitle("Create database schema");
+        task2.setProjectId(project.getProjectId());
+        task2.setAssignedUserId(3L);
+        task2.setDeadline(new Date());
+        task2.setStatus("TODO");
+        task2.setDescription("Create tables and relations");
+        task2.setPriority("MEDIUM");
+
+        task2 = taskRepository.save(task2);
+
+        TaskDependency dep = new TaskDependency();
+        dep.setTaskId(task2.getTaskId());
+        dep.setDependsOnTaskId(task1.getTaskId());
+
+        dependencyRepository.save(dep);
+
+        Task task3 = new Task();
+        task3.setTitle("Old overdue task");
+        task3.setProjectId(project.getProjectId());
+        task3.setAssignedUserId(2L);
+
+
+        task3.setDeadline(new Date(System.currentTimeMillis() - 86400000L * 5));
+        task3.setStatus("TODO");
+        task3.setDescription("This task is late");
+        task3.setPriority("LOW");
+
+        taskRepository.save(task3);
     }
 }
