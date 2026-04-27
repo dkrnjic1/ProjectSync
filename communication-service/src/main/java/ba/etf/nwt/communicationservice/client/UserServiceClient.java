@@ -10,7 +10,7 @@ public class UserServiceClient {
 
     private final RestTemplate restTemplate;
 
-    @Value("${userservice.url}")
+    @Value("http://user-service/api/users")
     private String userServiceUrl;
 
     public UserServiceClient(RestTemplate restTemplate) {
