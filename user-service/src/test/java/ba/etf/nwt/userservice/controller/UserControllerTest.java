@@ -112,4 +112,38 @@ class UserControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(false));
     }
+
+    @Test
+    void searchUsers_shouldReturnMatchedUsers() throws Exception {
+        when(userService.searchUsers("amina")).thenReturn(List.of(
+                new UserResponseDto(1L, 1L, "ADMIN", "Amina Admin", "amina@projectsync.ba", true)
+        ));
+
+        mockMvc.perform(get("/api/users/search")
+                        .param("keyword", "amina"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].email").value("amina@projectsync.ba"));
+    }
+
+    @Test
+    void getUsersByActive_shouldReturnActiveUsers() throws Exception {
+        when(userService.getUsersByActive(true)).thenReturn(List.of(
+                new UserResponseDto(1L, 1L, "ADMIN", "Amina Admin", "amina@projectsync.ba", true)
+        ));
+
+        mockMvc.perform(get("/api/users/active/true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].active").value(true));
+    }
+
+    @Test
+    void deactivateUsersByRole_shouldReturnDeactivatedUsers() throws Exception {
+        when(userService.deactivateUsersByRole(1L)).thenReturn(List.of(
+                new UserResponseDto(1L, 1L, "ADMIN", "Amina Admin", "amina@projectsync.ba", false)
+        ));
+
+        mockMvc.perform(patch("/api/users/role/1/deactivate"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].active").value(false));
+    }
 }

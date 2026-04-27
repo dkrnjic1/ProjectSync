@@ -9,6 +9,8 @@ import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import ba.etf.nwt.userservice.dto.UserBatchCreateDto;
+import org.springframework.data.domain.Page;
 
 import java.util.List;
 
@@ -54,5 +56,41 @@ public class UserController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteUser(@PathVariable Long id) {
         userService.deleteUser(id);
+    }
+
+    @GetMapping("/page")
+    public Page<UserResponseDto> getUsersPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "5") int size,
+            @RequestParam(defaultValue = "userId") String sortBy,
+            @RequestParam(defaultValue = "asc") String direction
+    ) {
+        return userService.getUsersPage(page, size, sortBy, direction);
+    }
+
+    @GetMapping("/search")
+    public List<UserResponseDto> searchUsers(@RequestParam String keyword) {
+        return userService.searchUsers(keyword);
+    }
+
+    @GetMapping("/active/{active}")
+    public List<UserResponseDto> getUsersByActive(@PathVariable Boolean active) {
+        return userService.getUsersByActive(active);
+    }
+
+    @GetMapping("/role/{roleId}")
+    public List<UserResponseDto> getUsersByRole(@PathVariable Long roleId) {
+        return userService.getUsersByRole(roleId);
+    }
+
+    @PostMapping("/batch")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<UserResponseDto> createUsersBatch(@Valid @RequestBody UserBatchCreateDto dto) {
+        return userService.createUsersBatch(dto);
+    }
+
+    @PatchMapping("/role/{roleId}/deactivate")
+    public List<UserResponseDto> deactivateUsersByRole(@PathVariable Long roleId) {
+        return userService.deactivateUsersByRole(roleId);
     }
 }

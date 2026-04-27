@@ -215,4 +215,67 @@ class UserServiceImplTest {
 
         verify(userRepository, times(1)).delete(user);
     }
+
+    @Test
+    void searchUsers_shouldReturnMatchedUsers() {
+        Role role = new Role();
+        role.setName("ADMIN");
+
+        User user = new User();
+        user.setRole(role);
+        user.setFullName("Amina Admin");
+        user.setEmail("amina@projectsync.ba");
+        user.setPassword("admin123");
+        user.setActive(true);
+
+        when(userRepository.findByFullNameContainingIgnoreCaseOrEmailContainingIgnoreCase("amina", "amina"))
+                .thenReturn(List.of(user));
+
+        List<UserResponseDto> result = userService.searchUsers("amina");
+
+        assertEquals(1, result.size());
+        assertEquals("Amina Admin", result.get(0).getFullName());
+    }
+
+    @Test
+    void getUsersByActive_shouldReturnUsers() {
+        Role role = new Role();
+        role.setName("ADMIN");
+
+        User user = new User();
+        user.setRole(role);
+        user.setFullName("Amina Admin");
+        user.setEmail("amina@projectsync.ba");
+        user.setPassword("admin123");
+        user.setActive(true);
+
+        when(userRepository.findByActive(true)).thenReturn(List.of(user));
+
+        List<UserResponseDto> result = userService.getUsersByActive(true);
+
+        assertEquals(1, result.size());
+        assertTrue(result.get(0).getActive());
+    }
+
+    @Test
+    void deactivateUsersByRole_shouldDeactivateAllUsersWithRole() {
+        Role role = new Role();
+        role.setName("ADMIN");
+
+        User user = new User();
+        user.setRole(role);
+        user.setFullName("Amina Admin");
+        user.setEmail("amina@projectsync.ba");
+        user.setPassword("admin123");
+        user.setActive(true);
+
+        when(roleRepository.findById(1L)).thenReturn(Optional.of(role));
+        when(userRepository.findByRole_RoleId(role.getRoleId())).thenReturn(List.of(user));
+        when(userRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        List<UserResponseDto> result = userService.deactivateUsersByRole(1L);
+
+        assertEquals(1, result.size());
+        assertFalse(result.get(0).getActive());
+    }
 }

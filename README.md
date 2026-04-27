@@ -1,42 +1,11 @@
-# ProjectSync
+# User Service – Extended Features
 
-ProjectSync is a microservices-based system for managing projects, tasks, time tracking, and billing.
+This microservice manages users and roles within the system. In addition to basic CRUD operations, it has been extended with several advanced features:
 
-## Services
+Pagination and sorting of users
+Search users by name or email
+Filter users by active status and role
+Batch creation of multiple users
+Transactional deactivation of users by role
 
-- user-service → users and roles
-- project-service → projects and tasks
-- billing-service → invoices and time tracking
-- communication-service → comments and notifications
-
-## Tech Stack
-
-- Java
-- Spring Boot
-- Spring Data JPA
-- MySQL
-
-## Setup
-
-1. Create databases:
-   user_db
-   project_db
-   billing_db
-   communication_db
-
-2. Set environment variables:
-   DB_USERNAME=your_username
-   DB_PASSWORD=your_password
-
-3. Run each service separately
-
-## Ports
-
-- 8081 → user-service  
-- 8082 → project-service  
-- 8083 → billing-service  
-- 8084 → communication-service
-
----
-
-Each service has its own database and runs independently.
+All endpoints are exposed via REST API and tested using Postman. The service follows a layered architecture (Controller → Service → Repository → Database) and uses DTOs for data transfer and proper exception handling for error cases.
