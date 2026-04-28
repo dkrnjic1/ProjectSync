@@ -3,6 +3,7 @@ package ba.etf.nwt.projectservice.service;
 import ba.etf.nwt.projectservice.client.UserServiceClient;
 import ba.etf.nwt.projectservice.dto.UserServiceUserDto;
 import ba.etf.nwt.projectservice.entity.UserCache;
+import ba.etf.nwt.projectservice.exception.UserServiceUnavailableException;
 import ba.etf.nwt.projectservice.repository.UserCacheRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ public class UserCacheService {
     }
 
     public UserCache getOrFetchUser(Long userId) {
+
         return userCacheRepository.findByUserId(userId)
                 .orElseGet(() -> {
                     UserServiceUserDto userDto = userServiceClient.getUserById(userId);
@@ -48,7 +50,15 @@ public class UserCacheService {
 
     public void refreshUser(Long userId) {
 
-        UserServiceUserDto userDto = userServiceClient.getUserById(userId);
+        UserServiceUserDto userDto;
+
+        try {
+            userDto = userServiceClient.getUserById(userId);
+        } catch (UserServiceUnavailableException e) {
+            System.err.println("[UserCacheService] User-service unavailable during refresh for user "
+                    + userId + ": " + e.getMessage());
+            return;
+        }
 
         UserCache cache = userCacheRepository.findByUserId(userId)
                 .orElseGet(() -> new UserCache(userId, userDto.getFullName(),
@@ -62,8 +72,17 @@ public class UserCacheService {
     }
 
     public String getUserFullNameSafe(Long userId) {
+
         try {
             return getUserFullName(userId);
+
+        } catch (UserServiceUnavailableException e) {
+
+            // fallback: ako user-service ne radi, pokušaj vratiti staru vrijednost iz cache-a
+            return userCacheRepository.findByUserId(userId)
+                    .map(UserCache::getFullName)
+                    .orElse("Unknown User");
+
         } catch (Exception e) {
             return "Unknown User";
         }
