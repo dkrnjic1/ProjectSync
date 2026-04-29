@@ -28,12 +28,10 @@ public class UserController {
     public List<UserResponseDto> getAllUsers() {
         return userService.getAllUsers();
     }
-    @Value("${server.port}")
-    private String port;
+
     @GetMapping("/{id}")
-    public String getUserById(@PathVariable Long id) {
-        return "User from port: " + port;
-        //return userService.getUserById(id);
+    public UserResponseDto getUserById(@PathVariable Long id) {
+        return userService.getUserById(id);
     }
 
     @PostMapping
