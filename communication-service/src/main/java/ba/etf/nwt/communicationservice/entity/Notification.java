@@ -1,5 +1,6 @@
 package ba.etf.nwt.communicationservice.entity;
 
+import ba.etf.nwt.communicationservice.model.enums.NotificationType;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 
@@ -22,7 +23,8 @@ public class Notification {
     private String message;
 
     @Column(name = "type", nullable = false)
-    private String type;
+    @Enumerated(EnumType.STRING)
+    private NotificationType type;
 
     @Column(name = "is_read")
     private Boolean isRead = false;
@@ -45,7 +47,7 @@ public class Notification {
         return message;
     }
 
-    public String getType() {
+    public NotificationType getType() {
         return type;
     }
 
@@ -69,7 +71,7 @@ public class Notification {
         this.message = message;
     }
 
-    public void setType(String type) {
+    public void setType(NotificationType type) {
         this.type = type;
     }
 

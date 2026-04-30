@@ -1,5 +1,7 @@
 package ba.etf.nwt.communicationservice.dto;
 
+import ba.etf.nwt.communicationservice.model.enums.NotificationType;
+
 import java.time.LocalDateTime;
 
 public class NotificationResponseDto {
@@ -8,7 +10,7 @@ public class NotificationResponseDto {
     private Long userId;
     private String userFullName;
     private String message;
-    private String type;
+    private NotificationType type;
     private Boolean isRead;
     private LocalDateTime createdAt;
 
@@ -17,7 +19,7 @@ public class NotificationResponseDto {
 
     public NotificationResponseDto(Long notificationId, Long userId,
                                    String userFullName, String message,
-                                   String type, Boolean isRead, LocalDateTime createdAt) {
+                                   NotificationType type, Boolean isRead, LocalDateTime createdAt) {
         this.notificationId = notificationId;
         this.userId = userId;
         this.userFullName = userFullName;
@@ -43,7 +45,7 @@ public class NotificationResponseDto {
         return message;
     }
 
-    public String getType() {
+    public NotificationType getType() {
         return type;
     }
 
@@ -71,7 +73,7 @@ public class NotificationResponseDto {
         this.message = message;
     }
 
-    public void setType(String type) {
+    public void setType(NotificationType type) {
         this.type = type;
     }
 

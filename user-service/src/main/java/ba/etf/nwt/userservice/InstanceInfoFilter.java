@@ -20,10 +20,11 @@ public class InstanceInfoFilter implements Filter {
         HttpServletResponse httpResponse = (HttpServletResponse) response;
 
         int port = request.getLocalPort();
-
+        String ip = request.getLocalAddr();
+        httpResponse.addHeader("X-Instance-IP", ip);
         httpResponse.addHeader("X-Instance-Port", String.valueOf(port));
 
         chain.doFilter(request, response);
-        System.out.println("Filter executed on port: " + port);
+        System.out.println("Handled by: " + ip + ":" + port);
     }
 }

@@ -2,6 +2,7 @@ package ba.etf.nwt.communicationservice.controller;
 
 import ba.etf.nwt.communicationservice.dto.NotificationResponseDto;
 import ba.etf.nwt.communicationservice.entity.Notification;
+import ba.etf.nwt.communicationservice.model.enums.NotificationType;
 import ba.etf.nwt.communicationservice.service.NotificationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -42,7 +43,7 @@ class NotificationControllerIntegrationTest {
         notification.setNotificationId(1L);
         notification.setUserId(42L);
         notification.setMessage("You have a new message");
-        notification.setType("COMMENT");
+        notification.setType(NotificationType.COMMENT);
         notification.setIsRead(false);
 
         notificationDto = new NotificationResponseDto(
@@ -50,7 +51,7 @@ class NotificationControllerIntegrationTest {
                 42L,
                 "Test User",
                 "You have a new message",
-                "COMMENT",
+                NotificationType.COMMENT,
                 false,
                 LocalDateTime.now()
         );

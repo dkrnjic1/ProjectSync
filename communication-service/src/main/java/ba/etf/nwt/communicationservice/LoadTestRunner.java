@@ -28,11 +28,13 @@ public class LoadTestRunner {
         for (int i = 0; i < 100; i++) {
 
             var response = restTemplate.getForEntity(
-                    "http://localhost:8081/api/users/1",
+                    "http://user-service/api/users/1",
                     String.class
             );
 
-            String instance = response.getHeaders().getFirst("X-Instance-Port");
+            String ip = response.getHeaders().getFirst("X-Instance-IP");
+            String port = response.getHeaders().getFirst("X-Instance-Port");
+            String instance = ip + ":" + port;
 
             results.put(instance, results.getOrDefault(instance, 0) + 1);
         }

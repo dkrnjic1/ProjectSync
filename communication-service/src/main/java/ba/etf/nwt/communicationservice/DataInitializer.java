@@ -2,6 +2,7 @@ package ba.etf.nwt.communicationservice;
 
 import ba.etf.nwt.communicationservice.entity.Comment;
 import ba.etf.nwt.communicationservice.entity.Notification;
+import ba.etf.nwt.communicationservice.model.enums.NotificationType;
 import ba.etf.nwt.communicationservice.repository.CommentRepository;
 import ba.etf.nwt.communicationservice.repository.NotificationRepository;
 import org.springframework.boot.CommandLineRunner;
@@ -42,7 +43,7 @@ public class DataInitializer {
                 Notification notification1 = new Notification();
                 notification1.setUserId(3L);
                 notification1.setMessage("Dodijeljen vam je task: Implementacija login modula");
-                notification1.setType("TASK_ASSIGNMENT");
+                notification1.setType(NotificationType.TASK_ASSIGNMENT);
                 notification1.setIsRead(false);
                 notification1.setCreatedAt(LocalDateTime.of(2026, 3, 27, 9, 0));
                 notificationRepository.save(notification1);
@@ -50,7 +51,7 @@ public class DataInitializer {
                 Notification notification2 = new Notification();
                 notification2.setUserId(4L);
                 notification2.setMessage("Novi komentar na projektu MobileShop Platform");
-                notification2.setType("COMMENT");
+                notification2.setType(NotificationType.COMMENT);
                 notification2.setIsRead(false);
                 notification2.setCreatedAt(LocalDateTime.of(2026, 3, 29, 16, 5));
                 notificationRepository.save(notification2);
@@ -58,7 +59,7 @@ public class DataInitializer {
                 Notification notification3 = new Notification();
                 notification3.setUserId(2L);
                 notification3.setMessage("Klijent je pregledao projekat i ostavio komentar");
-                notification3.setType("PROJECT_ACTIVITY");
+                notification3.setType(NotificationType.PROJECT_ACTIVITY);
                 notification3.setIsRead(true);
                 notification3.setCreatedAt(LocalDateTime.of(2026, 3, 29, 16, 6));
                 notificationRepository.save(notification3);

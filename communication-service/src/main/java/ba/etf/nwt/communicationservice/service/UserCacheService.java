@@ -33,8 +33,6 @@ public class UserCacheService {
                     cache.setUserId(userDto.getUserId());
                     cache.setFullName(userDto.getFullName());
                     cache.setEmail(userDto.getEmail());
-                    cache.setActive(userDto.getActive());
-
                     return userCacheRepository.save(cache);
                 });
     }
@@ -71,7 +69,6 @@ public class UserCacheService {
 
         cache.setFullName(userDto.getFullName());
         cache.setEmail(userDto.getEmail());
-        cache.setActive(userDto.getActive());
 
         userCacheRepository.save(cache);
     }

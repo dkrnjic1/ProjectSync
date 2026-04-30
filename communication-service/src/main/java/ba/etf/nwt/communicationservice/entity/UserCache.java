@@ -16,9 +16,6 @@ public class UserCache {
     @Column(name = "email")
     private String email;
 
-    @Column(name = "active")
-    private Boolean active;
-
     public UserCache() {
     }
 
@@ -26,7 +23,6 @@ public class UserCache {
         this.userId = userId;
         this.fullName = fullName;
         this.email = email;
-        this.active = active;
     }
 
     public Long getUserId() {
@@ -41,10 +37,6 @@ public class UserCache {
         return email;
     }
 
-    public Boolean getActive() {
-        return active;
-    }
-
     public void setUserId(Long userId) {
         this.userId = userId;
     }
@@ -57,7 +49,4 @@ public class UserCache {
         this.email = email;
     }
 
-    public void setActive(Boolean active) {
-        this.active = active;
-    }
 }
