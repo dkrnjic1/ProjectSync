@@ -2,6 +2,7 @@ package ba.etf.nwt.communicationservice.service;
 
 import ba.etf.nwt.communicationservice.dto.CommentResponseDto;
 import ba.etf.nwt.communicationservice.entity.Comment;
+import ba.etf.nwt.communicationservice.entity.UserCache;
 import ba.etf.nwt.communicationservice.repository.CommentRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -34,16 +35,16 @@ public class CommentService {
     public CommentResponseDto addComment(Comment comment) {
 
         // napuni cache odmah
-        userCacheService.getOrFetchUser(comment.getUserId());
+        userCacheService.getOrFetchUser(comment.getUserCache().getUserId());
 
         Comment saved = repository.save(comment);
-        return mapToResponse(saved);
+        return mapToDto(saved);
     }
 
     public List<CommentResponseDto> getAllComments() {
         return repository.findAll()
                 .stream()
-                .map(this::mapToResponse)
+                .map(this::mapToDto)
                 .toList();
     }
 
@@ -51,20 +52,20 @@ public class CommentService {
         Comment comment = repository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Comment not found with id: " + id));
 
-        return mapToResponse(comment);
+        return mapToDto(comment);
     }
 
     public List<CommentResponseDto> getCommentsByUser(Long userId) {
         return repository.findByUserId(userId)
                 .stream()
-                .map(this::mapToResponse)
+                .map(this::mapToDto)
                 .toList();
     }
 
-    public List<CommentResponseDto> getCommentsByProjectId(Long targetId) {
-        return repository.findByProjectId(targetId)
+    public List<CommentResponseDto> getCommentsByProjectId(Long projectId) {
+        return repository.findByProjectId(projectId)
                 .stream()
-                .map(this::mapToResponse)
+                .map(this::mapToDto)
                 .toList();
     }
 
@@ -75,7 +76,7 @@ public class CommentService {
         existing.setContent(updated.getContent());
 
         Comment saved = repository.save(existing);
-        return mapToResponse(saved);
+        return mapToDto(saved);
     }
 
     public void deleteComment(Long id) {
@@ -85,27 +86,26 @@ public class CommentService {
         repository.deleteById(id);
     }
 
-    private CommentResponseDto mapToResponse(Comment comment) {
+    // ── Mapping ───────────────────────────────────────────────────────────────
 
-        String fullName;
+    private CommentResponseDto mapToDto(Comment comment) {
 
-        try {
-            fullName = userCacheService.getUserFullName(comment.getUserId());
-        } catch (Exception e) {
-            fullName = "Unknown User";
-        }
+        UserCache userCache = comment.getUserCache();
+
+        String email = userCache != null ? userCache.getEmail() : null;
+        String fullName = userCache != null ? userCache.getFullName() : null;
 
         return new CommentResponseDto(
                 comment.getCommentId(),
                 comment.getProjectId(),
-                comment.getUserId(),
-                fullName,
                 comment.getContent(),
-                comment.getCreatedAt()
+                comment.getCreatedAt(),
+                email,
+                fullName
         );
     }
 
-    // ── NON-TRIVIAL 1: Pagination & sorting ───────────────────────────────────
+    //Pagination & sorting ───────────────────────────────────
     // Accepts page, size and sortBy parameters — not auto-generated from a repo method.
     // The controller passes these through; the service builds the Pageable object
     // so the controller stays thin.
@@ -114,19 +114,19 @@ public class CommentService {
         Sort sort = Sort.by(Sort.Direction.DESC, sortBy);
         Pageable pageable = PageRequest.of(page, size, sort);
         return repository.findAllPaginated(pageable)
-                .map(c -> mapToResponse(c));
+                .map(this::mapToDto);
     }
 
-    public Page<CommentResponseDto> getCommentsByTargetPaginated(Long projectId,
+    public Page<CommentResponseDto> getCommentsByProjectPaginated(Long projectId,
                                                                  int page, int size,
                                                                  String sortBy) {
         Sort sort = Sort.by(Sort.Direction.DESC, sortBy);
         Pageable pageable = PageRequest.of(page, size, sort);
         return repository.findByProjectIdPaginated(projectId, pageable)
-                .map(c -> mapToResponse(c));
+                .map(this::mapToDto);
     }
 
-    // ── NON-TRIVIAL 2: PATCH — JSON Merge Patch (partial update) ─────────────
+    //PATCH — JSON Merge Patch (partial update) ─────────────
     // Only the fields present in the patch map are applied; absent keys leave
     // the existing values untouched. This is the merge-patch semantics described
     // in RFC 7396, without needing the full json-patch library.
@@ -151,7 +151,7 @@ public class CommentService {
         }
 
         Comment updated = repository.save(comment);
-        return mapToResponse(updated);
+        return mapToDto(updated);
     }
 
     // ── NON-TRIVIAL 3: Batch insert with a single transaction ─────────────────
@@ -173,11 +173,8 @@ public class CommentService {
                 throw new IllegalArgumentException(
                         "All comments in batch must have non-blank content");
             }
-            /*if (comment.getUserId() != null) {
-                userCacheScheduler.cacheUserIfAbsent(comment.getAuthorUserId());
-            }*/
             Comment saved = repository.save(comment);
-            results.add(mapToResponse(saved));
+            results.add(mapToDto(saved));
         }
 
         return results;
@@ -187,17 +184,17 @@ public class CommentService {
     // Uses the @EntityGraph declared on CommentRepository so JPA fetches
     // Comment + UserCache in a single JOIN query instead of two separate queries.
 
-    /*public CommentResponseDto getCommentWithUserInfo(Long id) {
+    public CommentResponseDto getCommentWithUserInfo(Long id) {
         Comment comment = repository.findByIdWithUserCache(id)
                 .orElseThrow(() -> new RuntimeException("Comment not found: " + id));
-        return mapToDto(comment, comment.getUserCache());
+        return mapToDto(comment);
     }
 
-    public List<CommentResponseDto> getCommentsByTargetWithUserInfo(Long targetId) {
-        return repository.findByTargetIdWithUserCache(targetId).stream()
-                .map(c -> mapToDto(c, c.getUserCache()))
+    public List<CommentResponseDto> getCommentsByProjectWithUserInfo(Long projectId) {
+        return repository.findByProjectIdWithUserCache(projectId).stream()
+                .map(this::mapToDto)
                 .toList();
-    }*/
+    }
 
     // ── NON-TRIVIAL 5: Custom JPQL search (author + keyword) ─────────────────
     // Neither the author filter nor the keyword LIKE can be expressed together
@@ -205,7 +202,7 @@ public class CommentService {
 
     public List<CommentResponseDto> searchComments(String keyword) {
         return repository.searchComments(keyword).stream()
-                .map(c -> mapToResponse(c))
+                .map(this::mapToDto)
                 .toList();
     }
 

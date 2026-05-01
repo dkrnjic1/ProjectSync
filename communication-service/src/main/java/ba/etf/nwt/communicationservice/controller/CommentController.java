@@ -73,7 +73,7 @@ public class CommentController {
         }
     }
 
-    // ── NON-TRIVIAL 1: Pagination & sorting ───────────────────────────────────
+    //Pagination & sorting ───────────────────────────────────
     // GET /api/comments/paginated?page=0&size=10&sortBy=id
     @GetMapping("/paginated")
     public ResponseEntity<Page<CommentResponseDto>> getPaginated(
@@ -83,18 +83,18 @@ public class CommentController {
         return ResponseEntity.ok(service.getCommentsPaginated(page, size, sortBy));
     }
 
-    // GET /api/comments/target/{targetId}/paginated?page=0&size=5&sortBy=id
-    @GetMapping("/target/{targetId}/paginated")
-    public ResponseEntity<Page<CommentResponseDto>> getByTargetPaginated(
-            @PathVariable Long targetId,
+    // GET /api/comments/project/{projectId}/paginated?page=0&size=5&sortBy=id
+    @GetMapping("/project/{projectId}/paginated")
+    public ResponseEntity<Page<CommentResponseDto>> getByProjectPaginated(
+            @PathVariable Long projectId,
             @RequestParam(defaultValue = "0")  int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "id") String sortBy) {
         return ResponseEntity.ok(
-                service.getCommentsByTargetPaginated(targetId, page, size, sortBy));
+                service.getCommentsByProjectPaginated(projectId, page, size, sortBy));
     }
 
-    // ── NON-TRIVIAL 2: PATCH — JSON Merge Patch ───────────────────────────────
+    //PATCH — JSON Merge Patch ───────────────────────────────
     // PATCH /api/comments/{id}
     // Body: { "content": "updated text" }   ← only changed fields are sent
     @PatchMapping(value = "/{id}", consumes = "application/merge-patch+json")
@@ -104,7 +104,7 @@ public class CommentController {
         return ResponseEntity.ok(service.patchComment(id, patch));
     }
 
-    // ── NON-TRIVIAL 3: Batch insert ───────────────────────────────────────────
+    //Batch insert ───────────────────────────────────────────
     // POST /api/comments/batch
     @PostMapping("/batch")
     public ResponseEntity<List<CommentResponseDto>> createBatch(
@@ -115,17 +115,17 @@ public class CommentController {
 
     // ── NON-TRIVIAL 4: Entity graph — enriched with user info ────────────────
     // GET /api/comments/{id}/enriched
-    /*@GetMapping("/{id}/enriched")
+    @GetMapping("/{id}/enriched")
     public ResponseEntity<CommentResponseDto> getEnriched(@PathVariable Long id) {
         return ResponseEntity.ok(service.getCommentWithUserInfo(id));
     }
 
-    // GET /api/comments/target/{targetId}/enriched
-    @GetMapping("/target/{targetId}/enriched")
-    public ResponseEntity<List<CommentResponseDto>> getByTargetEnriched(
-            @PathVariable Long targetId) {
-        return ResponseEntity.ok(service.getCommentsByTargetWithUserInfo(targetId));
-    }*/
+    // GET /api/comments/project/{projectId}/enriched
+    @GetMapping("/project/{projectId}/enriched")
+    public ResponseEntity<List<CommentResponseDto>> getByProjectEnriched(
+            @PathVariable Long projectId) {
+        return ResponseEntity.ok(service.getCommentsByProjectWithUserInfo(projectId));
+    }
 
     // ── NON-TRIVIAL 5: Custom JPQL search ────────────────────────────────────
     // GET /api/comments/search?keyword=great
