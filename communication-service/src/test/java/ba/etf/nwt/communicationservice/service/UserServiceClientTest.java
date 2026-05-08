@@ -1,5 +1,6 @@
-package ba.etf.nwt.communicationservice.client;
+package ba.etf.nwt.communicationservice.service;
 
+import ba.etf.nwt.communicationservice.client.UserServiceClient;
 import ba.etf.nwt.communicationservice.dto.UserServiceUserDto;
 import ba.etf.nwt.communicationservice.exception.ResourceNotFoundException;
 import ba.etf.nwt.communicationservice.exception.UserServiceUnavailableException;

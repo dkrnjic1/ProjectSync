@@ -48,7 +48,6 @@ public class UserCacheServiceTest {
         saved.setUserId(userId);
         saved.setFullName("John Doe");
         saved.setEmail("john@test.com");
-        saved.setActive(true);
 
         when(userCacheRepository.save(any(UserCache.class)))
                 .thenReturn(saved);

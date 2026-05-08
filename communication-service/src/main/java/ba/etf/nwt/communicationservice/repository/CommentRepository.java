@@ -15,14 +15,12 @@ import java.util.Optional;
 @Repository
 public interface CommentRepository extends JpaRepository<Comment, Long> {
 
-    // ── Pagination & sorting ──────────────────────────────────────────────────
-    // Spring Data handles this automatically when Pageable is passed in;
-    // the non-trivial part is combining it with filtering in a custom query.
-    @Query("SELECT c FROM Comment c WHERE c.projectId = :projectId")
-    Page<Comment> findByProjectIdPaginated(@Param("projectId") Long projectId, Pageable pageable);
-
+    // ── Pagination ────────────────────────────────────────────────────────────
     @Query("SELECT c FROM Comment c ORDER BY c.commentId DESC")
     Page<Comment> findAllPaginated(Pageable pageable);
+
+    @Query("SELECT c FROM Comment c WHERE c.projectId = :projectId")
+    Page<Comment> findByProjectIdPaginated(@Param("projectId") Long projectId, Pageable pageable);
 
     // ── Entity graph — avoids N+1 when loading author's cached user data ──────
     // The named graph is declared on the Comment entity (see Comment.java).
@@ -44,10 +42,9 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
             """)
     List<Comment> searchComments(@Param("keyword") String keyword);
 
-    // Custom JPQL — count comments per target, not auto-derivable with grouping
+    // Custom JPQL — count comments per project, not auto-derivable with grouping
     @Query("SELECT c.projectId, COUNT(c) FROM Comment c GROUP BY c.projectId")
     List<Object[]> countPerProject();
 
-    List<Comment> findByUserId(Long userId);
     List<Comment> findByProjectId(Long projectId);
 }

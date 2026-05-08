@@ -38,11 +38,6 @@ public class CommentController {
         }
     }
 
-    @GetMapping("/by-user/{userId}")
-    public ResponseEntity<List<CommentResponseDto>> getByAuthor(@PathVariable Long userId) {
-        return ResponseEntity.ok(service.getCommentsByUser(userId));
-    }
-
     @GetMapping("/by-project/{projectId}")
     public ResponseEntity<List<CommentResponseDto>> getByProject(@PathVariable Long projectId) {
         return ResponseEntity.ok(service.getCommentsByProjectId(projectId));
@@ -97,7 +92,10 @@ public class CommentController {
     //PATCH — JSON Merge Patch ───────────────────────────────
     // PATCH /api/comments/{id}
     // Body: { "content": "updated text" }   ← only changed fields are sent
-    @PatchMapping(value = "/{id}", consumes = "application/merge-patch+json")
+    @PatchMapping(value = "/{id}", consumes = {
+            "application/json",
+            "application/merge-patch+json"
+    })
     public ResponseEntity<CommentResponseDto> patch(
             @PathVariable Long id,
             @RequestBody Map<String, Object> patch) {
@@ -108,7 +106,7 @@ public class CommentController {
     // POST /api/comments/batch
     @PostMapping("/batch")
     public ResponseEntity<List<CommentResponseDto>> createBatch(
-            @Valid @RequestBody List<Comment> comments) {
+            @RequestBody List<Comment> comments) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(service.addCommentsBatch(comments));
     }
@@ -136,8 +134,8 @@ public class CommentController {
         return ResponseEntity.ok(service.searchComments(keyword));
     }
 
-    // GET /api/comments/counts-per-target
-    @GetMapping("/counts-per-target")
+    // GET /api/comments/counts-per-project
+    @GetMapping("/counts-per-project")
     public ResponseEntity<Map<Long, Long>> countsPerProject() {
         return ResponseEntity.ok(service.getCommentCountsPerProject());
     }

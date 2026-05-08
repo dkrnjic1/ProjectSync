@@ -3,6 +3,7 @@ package ba.etf.nwt.communicationservice.service;
 import ba.etf.nwt.communicationservice.dto.CommentResponseDto;
 import ba.etf.nwt.communicationservice.entity.Comment;
 import ba.etf.nwt.communicationservice.entity.UserCache;
+import ba.etf.nwt.communicationservice.exception.ResourceNotFoundException;
 import ba.etf.nwt.communicationservice.repository.CommentRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -53,13 +54,6 @@ public class CommentService {
                 .orElseThrow(() -> new RuntimeException("Comment not found with id: " + id));
 
         return mapToDto(comment);
-    }
-
-    public List<CommentResponseDto> getCommentsByUser(Long userId) {
-        return repository.findByUserId(userId)
-                .stream()
-                .map(this::mapToDto)
-                .toList();
     }
 
     public List<CommentResponseDto> getCommentsByProjectId(Long projectId) {
@@ -133,7 +127,7 @@ public class CommentService {
 
     public CommentResponseDto patchComment(Long id, Map<String, Object> patch) {
         Comment comment = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Comment not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Comment not found: " + id));
 
         if (patch.containsKey("content")) {
             String content = (String) patch.get("content");
@@ -186,7 +180,7 @@ public class CommentService {
 
     public CommentResponseDto getCommentWithUserInfo(Long id) {
         Comment comment = repository.findByIdWithUserCache(id)
-                .orElseThrow(() -> new RuntimeException("Comment not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Comment not found: " + id));
         return mapToDto(comment);
     }
 

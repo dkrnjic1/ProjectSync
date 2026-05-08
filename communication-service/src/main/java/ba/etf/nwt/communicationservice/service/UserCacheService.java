@@ -63,8 +63,7 @@ public class UserCacheService {
                 .orElseGet(() -> new UserCache(
                         userId,
                         userDto.getFullName(),
-                        userDto.getEmail(),
-                        userDto.getActive()
+                        userDto.getEmail()
                 ));
 
         cache.setFullName(userDto.getFullName());

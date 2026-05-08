@@ -3,11 +3,25 @@ package ba.etf.nwt.communicationservice.entity;
 import ba.etf.nwt.communicationservice.model.enums.NotificationType;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
+@NamedEntityGraph(
+        name = "Notification.withCaches",
+        attributeNodes = {
+                @NamedAttributeNode("projectCache"),
+                @NamedAttributeNode("userCache")
+        }
+)
+
 @Entity
 @Table(name = "notification")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
 public class Notification {
 
     @Id
@@ -17,6 +31,9 @@ public class Notification {
 
     @Column(name = "user_id", nullable = false)
     private Long userId;
+
+    @Column(name = "project_id")
+    private Long projectId;
 
     @NotBlank(message = "Message cannot be empty")
     @Column(name = "message", nullable = false)
@@ -32,54 +49,22 @@ public class Notification {
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    public Notification() {
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "project_id", referencedColumnName = "project_id",
+            insertable = false, updatable = false)
+    private ProjectCache projectCache;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", referencedColumnName = "user_id",
+            insertable = false, updatable = false)
+    private UserCache userCache;
+
+    // ── ONLY FOR TESTING PURPOSES ─────────────────────────────
+    public void setUserCacheForTest(UserCache userCache) {
+        this.userCache = userCache;
     }
 
-    public Long getNotificationId() {
-        return notificationId;
-    }
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    public String getMessage() {
-        return message;
-    }
-
-    public NotificationType getType() {
-        return type;
-    }
-
-    public Boolean getIsRead() {
-        return isRead;
-    }
-
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setNotificationId(Long notificationId) {
-        this.notificationId = notificationId;
-    }
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
-
-    public void setMessage(String message) {
-        this.message = message;
-    }
-
-    public void setType(NotificationType type) {
-        this.type = type;
-    }
-
-    public void setIsRead(Boolean isRead) {
-        this.isRead = isRead;
-    }
-
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
+    public void setProjectCacheForTest(ProjectCache projectCache) {
+        this.projectCache = projectCache;
     }
 }
