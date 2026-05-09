@@ -48,6 +48,6 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     @Query("SELECT c.projectId, COUNT(c) FROM Comment c GROUP BY c.projectId")
     List<Object[]> countPerProject();
 
-    List<Comment> findByUserId(Long userId);
+    List<Comment> findByUserCache_UserId(Long userId);
     List<Comment> findByProjectId(Long projectId);
 }

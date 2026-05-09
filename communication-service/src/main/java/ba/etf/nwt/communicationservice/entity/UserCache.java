@@ -1,9 +1,11 @@
 package ba.etf.nwt.communicationservice.entity;
 
 import jakarta.persistence.*;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "user_cache")
+@NoArgsConstructor
 public class UserCache {
 
     @Id
@@ -15,9 +17,6 @@ public class UserCache {
 
     @Column(name = "email")
     private String email;
-
-    public UserCache() {
-    }
 
     public UserCache(Long userId, String fullName, String email, Boolean active) {
         this.userId = userId;
@@ -48,5 +47,4 @@ public class UserCache {
     public void setEmail(String email) {
         this.email = email;
     }
-
 }

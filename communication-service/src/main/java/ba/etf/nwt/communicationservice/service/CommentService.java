@@ -56,7 +56,7 @@ public class CommentService {
     }
 
     public List<CommentResponseDto> getCommentsByUser(Long userId) {
-        return repository.findByUserId(userId)
+        return repository.findByUserCache_UserId(userId)
                 .stream()
                 .map(this::mapToDto)
                 .toList();
@@ -118,8 +118,8 @@ public class CommentService {
     }
 
     public Page<CommentResponseDto> getCommentsByProjectPaginated(Long projectId,
-                                                                 int page, int size,
-                                                                 String sortBy) {
+                                                                  int page, int size,
+                                                                  String sortBy) {
         Sort sort = Sort.by(Sort.Direction.DESC, sortBy);
         Pageable pageable = PageRequest.of(page, size, sort);
         return repository.findByProjectIdPaginated(projectId, pageable)
