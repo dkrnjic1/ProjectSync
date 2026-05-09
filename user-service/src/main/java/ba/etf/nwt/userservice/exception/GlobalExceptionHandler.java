@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -56,8 +57,23 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(error);
     }
 
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponseDto> handleResponseStatusException(ResponseStatusException ex) {
+        ErrorResponseDto error = new ErrorResponseDto(
+                "auth_error",
+                ex.getReason(),
+                ex.getStatusCode().value(),
+                LocalDateTime.now(),
+                null
+        );
+
+        return ResponseEntity.status(ex.getStatusCode()).body(error);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponseDto> handleGeneric(Exception ex) {
+        ex.printStackTrace();
+
         ErrorResponseDto error = new ErrorResponseDto(
                 "internal_server_error",
                 "Unexpected error occurred",
@@ -65,6 +81,7 @@ public class GlobalExceptionHandler {
                 LocalDateTime.now(),
                 null
         );
+
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
     }
 }
