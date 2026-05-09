@@ -4,8 +4,10 @@ import ba.etf.nwt.billingservice.dto.InvoiceCreateDto;
 import ba.etf.nwt.billingservice.dto.InvoiceResponseDto;
 import ba.etf.nwt.billingservice.dto.InvoiceStatusUpdateDto;
 import ba.etf.nwt.billingservice.dto.InvoiceUpdateDto;
+import ba.etf.nwt.billingservice.entity.Invoice;
 import ba.etf.nwt.billingservice.exception.DuplicateResourceException;
 import ba.etf.nwt.billingservice.exception.ResourceNotFoundException;
+import ba.etf.nwt.billingservice.model.enums.InvoiceStatus;
 import ba.etf.nwt.billingservice.service.InvoiceService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -51,7 +53,8 @@ class InvoiceControllerIntegrationTest {
                 50.0,
                 100.0,
                 500.0,
-                "PENDING",
+                InvoiceStatus.SENT,
+                null,
                 null
         );
 
@@ -72,7 +75,7 @@ class InvoiceControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].invoiceId").value(1))
                 .andExpect(jsonPath("$[0].projectId").value(10))
-                .andExpect(jsonPath("$[0].status").value("PENDING"))
+                .andExpect(jsonPath("$[0].status").value(InvoiceStatus.SENT.name()))
                 .andExpect(jsonPath("$[0].totalAmount").value(500.0));
     }
 
@@ -139,7 +142,7 @@ class InvoiceControllerIntegrationTest {
                         .content(objectMapper.writeValueAsString(createDto)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.invoiceId").value(1))
-                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.status").value(InvoiceStatus.SENT.name()))
                 .andExpect(jsonPath("$.totalAmount").value(500.0));
     }
 
@@ -160,7 +163,7 @@ class InvoiceControllerIntegrationTest {
         updateDto.setExtraCosts(200.0);
 
         InvoiceResponseDto updated = new InvoiceResponseDto(
-                1L, 10L, new Date(), 8.0, 75.0, 200.0, 800.0, "PENDING", null
+                1L, 10L, new Date(), 8.0, 75.0, 200.0, 800.0, InvoiceStatus.SENT, null, null
         );
 
         when(invoiceService.updateInvoice(eq(1L), any(InvoiceUpdateDto.class))).thenReturn(updated);
@@ -190,13 +193,13 @@ class InvoiceControllerIntegrationTest {
     // ── PATCH /api/invoices/{id}/status ───────────────────────────────────────
 
     @Test
-    void updateInvoiceStatus_returns200WithApprovedStatus() throws Exception {
+    void updateInvoiceStatus_returns200WithPaidStatus() throws Exception {
         InvoiceStatusUpdateDto statusDto = new InvoiceStatusUpdateDto();
-        statusDto.setStatus("APPROVED");
-        statusDto.setClientComment("Looks good");
+        statusDto.setStatus(InvoiceStatus.PAID);
+        statusDto.setClientComment("Invoice has been fully paid.");
 
         InvoiceResponseDto approved = new InvoiceResponseDto(
-                1L, 10L, new Date(), 8.0, 50.0, 100.0, 500.0, "APPROVED", "Looks good"
+                1L, 10L, new Date(), 8.0, 50.0, 100.0, 500.0, InvoiceStatus.PAID, "Invoice has been fully paid.", null
         );
 
         when(invoiceService.updateInvoiceStatus(eq(1L), any(InvoiceStatusUpdateDto.class)))
@@ -206,18 +209,18 @@ class InvoiceControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(statusDto)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("APPROVED"))
-                .andExpect(jsonPath("$.clientComment").value("Looks good"));
+                .andExpect(jsonPath("$.status").value(InvoiceStatus.PAID.name()))
+                .andExpect(jsonPath("$.clientComment").value("Invoice has been fully paid."));
     }
 
     @Test
-    void updateInvoiceStatus_returns200WithRejectedStatus() throws Exception {
+    void updateInvoiceStatus_returns200WithCancelledStatus() throws Exception {
         InvoiceStatusUpdateDto statusDto = new InvoiceStatusUpdateDto();
-        statusDto.setStatus("REJECTED");
+        statusDto.setStatus(InvoiceStatus.CANCELLED);
         statusDto.setClientComment("Not acceptable");
 
         InvoiceResponseDto rejected = new InvoiceResponseDto(
-                1L, 10L, new Date(), 8.0, 50.0, 100.0, 500.0, "REJECTED", "Not acceptable"
+                1L, 10L, new Date(), 8.0, 50.0, 100.0, 500.0, InvoiceStatus.CANCELLED, "Not acceptable", null
         );
 
         when(invoiceService.updateInvoiceStatus(eq(1L), any(InvoiceStatusUpdateDto.class)))
@@ -227,28 +230,15 @@ class InvoiceControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(statusDto)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("REJECTED"))
+                .andExpect(jsonPath("$.status").value(InvoiceStatus.CANCELLED.name()))
                 .andExpect(jsonPath("$.clientComment").value("Not acceptable"));
     }
 
-    @Test
-    void updateInvoiceStatus_returns400WhenStatusIsInvalid() throws Exception {
-        InvoiceStatusUpdateDto statusDto = new InvoiceStatusUpdateDto();
-        statusDto.setStatus("INVALID");
-
-        when(invoiceService.updateInvoiceStatus(eq(1L), any(InvoiceStatusUpdateDto.class)))
-                .thenThrow(new DuplicateResourceException("Invalid status. Allowed: PENDING, APPROVED, REJECTED"));
-
-        mockMvc.perform(patch("/api/invoices/1/status")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(statusDto)))
-                .andExpect(status().isConflict());
-    }
 
     @Test
     void updateInvoiceStatus_returns404WhenNotFound() throws Exception {
         InvoiceStatusUpdateDto statusDto = new InvoiceStatusUpdateDto();
-        statusDto.setStatus("APPROVED");
+        statusDto.setStatus(InvoiceStatus.PAID);
 
         when(invoiceService.updateInvoiceStatus(eq(99L), any(InvoiceStatusUpdateDto.class)))
                 .thenThrow(new ResourceNotFoundException("Invoice with id 99 not found"));

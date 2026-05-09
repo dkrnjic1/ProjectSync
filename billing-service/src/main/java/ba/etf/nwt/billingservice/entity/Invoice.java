@@ -1,10 +1,19 @@
 package ba.etf.nwt.billingservice.entity;
 
+import ba.etf.nwt.billingservice.model.enums.InvoiceStatus;
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 @Entity
 @Table(name = "invoice")
+@Data
+@NoArgsConstructor
 public class Invoice {
 
     @Id
@@ -31,84 +40,14 @@ public class Invoice {
     @Column(name = "total_amount", nullable = false)
     private Double totalAmount;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
-    private String status;
+    private InvoiceStatus status;
 
     @Column(name = "client_comment")
     private String clientComment;
 
-    public Invoice() {
-    }
-
-    public Long getInvoiceId() {
-        return invoiceId;
-    }
-
-    public Long getProjectId() {
-        return projectId;
-    }
-
-    public Date getIssueDate() {
-        return issueDate;
-    }
-
-    public Double getTotalHours() {
-        return totalHours;
-    }
-
-    public Double getHourlyRate() {
-        return hourlyRate;
-    }
-
-    public Double getExtraCosts() {
-        return extraCosts;
-    }
-
-    public Double getTotalAmount() {
-        return totalAmount;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public String getClientComment() {
-        return clientComment;
-    }
-
-    public void setInvoiceId(Long invoiceId) {
-        this.invoiceId = invoiceId;
-    }
-
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
-    }
-
-    public void setIssueDate(Date issueDate) {
-        this.issueDate = issueDate;
-    }
-
-    public void setTotalHours(Double totalHours) {
-        this.totalHours = totalHours;
-    }
-
-    public void setHourlyRate(Double hourlyRate) {
-        this.hourlyRate = hourlyRate;
-    }
-
-    public void setExtraCosts(Double extraCosts) {
-        this.extraCosts = extraCosts;
-    }
-
-    public void setTotalAmount(Double totalAmount) {
-        this.totalAmount = totalAmount;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
-    }
-
-    public void setClientComment(String clientComment) {
-        this.clientComment = clientComment;
-    }
+    @OneToMany(mappedBy = "invoice", fetch = FetchType.LAZY,
+            cascade = CascadeType.ALL)
+    private List<TimeEntry> timeEntries = new ArrayList<>();
 }
