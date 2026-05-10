@@ -1,0 +1,70 @@
+package ba.etf.nwt.communicationservice.service.messaging;
+
+import ba.etf.nwt.communicationservice.config.RabbitMQConfig;
+import ba.etf.nwt.communicationservice.dto.event.NotificationCreatedEvent;
+import ba.etf.nwt.communicationservice.dto.event.NotificationFailedEvent;
+import ba.etf.nwt.communicationservice.dto.event.TaskAssignedEvent;
+import ba.etf.nwt.communicationservice.entity.Notification;
+import ba.etf.nwt.communicationservice.model.enums.NotificationType;
+import ba.etf.nwt.communicationservice.repository.NotificationRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public class TaskAssignedConsumer {
+
+    private final NotificationRepository notificationRepository;
+
+    private final RabbitTemplate rabbitTemplate;
+
+    @RabbitListener(
+            queues = RabbitMQConfig.TASK_ASSIGNED_QUEUE
+    )
+    public void consume(TaskAssignedEvent event) {
+
+        try {
+
+            Notification notification = new Notification();
+
+            notification.setUserId(event.getAssignedUserId());
+
+            notification.setProjectId(event.getProjectId());
+
+            notification.setType(NotificationType.TASK_ASSIGNMENT);
+
+            notification.setMessage(
+                    "You have been assigned task: "
+                            + event.getTaskTitle()
+            );
+
+            notification.setIsRead(false);
+
+            notificationRepository.save(notification);
+
+            rabbitTemplate.convertAndSend(
+                    RabbitMQConfig.EXCHANGE,
+                    RabbitMQConfig.NOTIFICATION_SUCCESS_KEY,
+                    new NotificationCreatedEvent(
+                            event.getTaskId(),
+                            event.getAssignedUserId()
+                    )
+            );
+
+        } catch (Exception ex) {
+
+            rabbitTemplate.convertAndSend(
+                    RabbitMQConfig.EXCHANGE,
+                    RabbitMQConfig.NOTIFICATION_FAILED_KEY,
+                    new NotificationFailedEvent(
+                            event.getTaskId(),
+                            event.getAssignedUserId(),
+                            ex.getMessage(),
+                            event.getRetryCount()
+                    )
+            );
+        }
+    }
+}

@@ -25,7 +25,7 @@ public class Task {
     @Column(name = "project_id", nullable = false)
     private Long projectId;
 
-    @Column(name = "assigned_user_id", nullable = false)
+    @Column(name = "assigned_user_id")
     private Long assignedUserId;
 
     @Column(name = "deadline")

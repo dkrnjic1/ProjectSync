@@ -4,12 +4,14 @@ import ba.etf.nwt.projectservice.dto.TaskCreateDto;
 import ba.etf.nwt.projectservice.dto.TaskResponseDto;
 import ba.etf.nwt.projectservice.dto.TaskStatusUpdateDto;
 import ba.etf.nwt.projectservice.dto.TaskUpdateDto;
+import ba.etf.nwt.projectservice.dto.event.TaskAssignedEvent;
 import ba.etf.nwt.projectservice.entity.Project;
 import ba.etf.nwt.projectservice.entity.Task;
 import ba.etf.nwt.projectservice.exception.InvalidStatusException;
 import ba.etf.nwt.projectservice.exception.ResourceNotFoundException;
 import ba.etf.nwt.projectservice.repository.ProjectRepository;
 import ba.etf.nwt.projectservice.repository.TaskRepository;
+import ba.etf.nwt.projectservice.service.messaging.TaskEventProducer;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,13 +28,15 @@ public class TaskService {
     private final TaskRepository taskRepository;
     private final ProjectRepository projectRepository;
     private final UserCacheService userCacheService;
+    private final TaskEventProducer taskEventProducer;
 
     public TaskService(TaskRepository taskRepository,
                        ProjectRepository projectRepository,
-                       UserCacheService userCacheService) {
+                       UserCacheService userCacheService, TaskEventProducer taskEventProducer) {
         this.taskRepository = taskRepository;
         this.projectRepository = projectRepository;
         this.userCacheService = userCacheService;
+        this.taskEventProducer = taskEventProducer;
     }
 
     public Page<TaskResponseDto> getAllTasks(Pageable pageable) {
@@ -75,13 +79,23 @@ public class TaskService {
         task.setPriority(dto.getPriority());
 
         if (dto.getStatus() == null) {
-            task.setStatus("TODO");
+            task.setStatus("ASSIGNMENT_PENDING");
         } else {
             task.setStatus(dto.getStatus().toUpperCase());
         }
 
         Task saved = taskRepository.save(task);
 
+        taskEventProducer.publishTaskAssigned(
+                new TaskAssignedEvent(
+                        saved.getTaskId(),
+                        saved.getProjectId(),
+                        saved.getAssignedUserId(),
+                        saved.getTitle(),
+                        0
+                )
+        );
+        
         recalculateProjectProgress(dto.getProjectId());
 
         return mapToResponse(saved);
@@ -113,7 +127,7 @@ public class TaskService {
             task.setPriority(dto.getPriority());
 
             if (dto.getStatus() == null) {
-                task.setStatus("TODO");
+                task.setStatus("ASSIGNMENT_PENDING");
             } else {
                 task.setStatus(dto.getStatus().toUpperCase());
             }
