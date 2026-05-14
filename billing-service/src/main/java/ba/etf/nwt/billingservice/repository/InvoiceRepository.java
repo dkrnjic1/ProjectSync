@@ -17,8 +17,6 @@ import java.util.Optional;
 
 public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
-    List<Invoice> findByProjectId(Long projectId);
-
     // ── Pagination & sorting ──────────────────────────────────────────────────
     @Query("SELECT i FROM Invoice i ORDER BY i.issueDate DESC")
     Page<Invoice> findAllPaginated(Pageable pageable);
@@ -62,4 +60,19 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     // ── Aggregate — revenue summary per project ───────────────────────────────
     @Query("SELECT i.projectId, SUM(i.totalAmount), COUNT(i) FROM Invoice i GROUP BY i.projectId")
     List<Object[]> getRevenueSummaryPerProject();
+
+    // LEAD — invoices for projects they own (requires a join to project-service)
+// Since billing-service has no Project entity locally, resolve this in InvoiceService:
+// 1. Call projectClient to get all projectIds owned by the LEAD
+// 2. Then: List<Invoice> findByProjectIdIn(List<Long> projectIds)
+    List<Invoice> findByProjectIdIn(List<Long> projectIds);
+    Page<Invoice> findByProjectIdIn(List<Long> projectIds, Pageable pageable);
+
+    // CLIENT — invoices for their project (same pattern: resolve clientId → projectIds via Feign)
+// In practice a client has one project, so:
+    List<Invoice> findByProjectId(Long projectId);
+
+    // Status + scoped
+    Page<Invoice> findByStatusAndProjectIdIn(InvoiceStatus status, List<Long> projectIds, Pageable pageable);
+
 }

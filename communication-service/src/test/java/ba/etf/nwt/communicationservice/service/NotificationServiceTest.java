@@ -53,7 +53,7 @@ class NotificationServiceTest {
 
     @BeforeEach
     void setUp() {
-        projectCache = new ProjectCache(10L, "Alpha Project", LocalDateTime.now());
+        projectCache = new ProjectCache(10L, "Alpha Project", 3L, 4L, LocalDateTime.now());
 
         userCache = new UserCache();
         userCache.setUserId(5L);

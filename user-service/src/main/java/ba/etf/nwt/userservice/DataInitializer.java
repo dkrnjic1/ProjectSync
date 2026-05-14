@@ -20,9 +20,13 @@ public class DataInitializer {
                 adminRole.setName("ADMIN");
                 adminRole = roleRepository.save(adminRole);
 
-                Role contributorRole = new Role();
-                contributorRole.setName("CONTRIBUTOR");
-                contributorRole = roleRepository.save(contributorRole);
+                Role developerRole = new Role();
+                developerRole.setName("DEVELOPER");
+                developerRole = roleRepository.save(developerRole);
+
+                Role leadRole = new Role();
+                leadRole.setName("LEAD");
+                leadRole = roleRepository.save(leadRole);
 
                 Role clientRole = new Role();
                 clientRole.setName("CLIENT");
@@ -37,16 +41,16 @@ public class DataInitializer {
                 userRepository.save(admin);
 
                 User haris = new User();
-                haris.setRole(contributorRole);
-                haris.setFullName("Haris Contributor");
+                haris.setRole(developerRole);
+                haris.setFullName("Haris Developer");
                 haris.setEmail("haris@projectsync.ba");
                 haris.setPassword("haris123");
                 haris.setActive(true);
                 userRepository.save(haris);
 
                 User lejla = new User();
-                lejla.setRole(contributorRole);
-                lejla.setFullName("Lejla Contributor");
+                lejla.setRole(leadRole);
+                lejla.setFullName("Lejla Lead");
                 lejla.setEmail("lejla@projectsync.ba");
                 lejla.setPassword("lejla123");
                 lejla.setActive(true);

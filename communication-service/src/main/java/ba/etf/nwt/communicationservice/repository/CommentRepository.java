@@ -47,4 +47,18 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     List<Object[]> countPerProject();
 
     List<Comment> findByProjectId(Long projectId);
+    /**
+     * Keyword search scoped to a set of projectIds.
+     * Used by GET /search for LEAD (own projects) and DEVELOPER (assigned projects).
+     * The projectIds list is resolved by the service via Feign before this query runs.
+     */
+    @Query("""
+            SELECT c FROM Comment c
+            WHERE c.projectId IN :projectIds
+              AND (:keyword IS NULL
+                   OR LOWER(c.content) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            """)
+    List<Comment> searchCommentsByProjectIds(
+            @Param("projectIds") List<Long> projectIds,
+            @Param("keyword") String keyword);
 }

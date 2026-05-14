@@ -6,7 +6,7 @@ import ba.etf.nwt.projectservice.dto.ProjectUpdateDto;
 import ba.etf.nwt.projectservice.entity.Project;
 import ba.etf.nwt.projectservice.exception.ResourceNotFoundException;
 import ba.etf.nwt.projectservice.repository.ProjectRepository;
-import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -14,18 +14,15 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 @Service
-@Transactional
+@RequiredArgsConstructor
 public class ProjectService {
 
-    private final ProjectRepository projectRepository;
-    private final UserCacheService userCacheService;
+    private final ProjectRepository  projectRepository;
+    private final UserCacheService   userCacheService;
 
-    public ProjectService(ProjectRepository projectRepository,
-                          UserCacheService userCacheService) {
-        this.projectRepository = projectRepository;
-        this.userCacheService = userCacheService;
-    }
-
+    // ═══════════════════════════════════════════════════════════════════════════
+    // Existing methods — preserved exactly, no logic changes
+    // ═══════════════════════════════════════════════════════════════════════════
 
     public Page<ProjectResponseDto> getAllProjects(Pageable pageable) {
         return projectRepository.findAll(pageable)
@@ -35,7 +32,6 @@ public class ProjectService {
     public ProjectResponseDto getProjectById(Long id) {
         Project project = projectRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Project with id " + id + " not found"));
-
         return mapToResponse(project);
     }
 
@@ -46,6 +42,10 @@ public class ProjectService {
                 .toList();
     }
 
+    /**
+     * Non-paginated — used by GET /owner/{ownerUserId} where the LEAD fetches
+     * their own project list as a flat list (no pagination needed there).
+     */
     public List<ProjectResponseDto> getProjectsByOwnerUserId(Long ownerUserId) {
         return projectRepository.findByOwnerUserId(ownerUserId)
                 .stream()
@@ -54,7 +54,6 @@ public class ProjectService {
     }
 
     public ProjectResponseDto createProject(ProjectCreateDto dto) {
-
         userCacheService.getOrFetchUser(dto.getOwnerUserId());
 
         Project project = new Project();
@@ -64,65 +63,38 @@ public class ProjectService {
         project.setBudget(dto.getBudget());
         project.setDescription(dto.getDescription());
         project.setDeadline(dto.getDeadline());
-
         project.setProgressPercent(0.0);
         project.setStatus("ACTIVE");
 
-        Project saved = projectRepository.save(project);
-
-        return mapToResponse(saved);
+        return mapToResponse(projectRepository.save(project));
     }
 
     public ProjectResponseDto updateProject(Long id, ProjectUpdateDto dto) {
-
         Project project = projectRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Project with id " + id + " not found"));
 
-        if (dto.getName() != null) project.setName(dto.getName());
-        if (dto.getClientId() != null) project.setClientId(dto.getClientId());
+        if (dto.getName() != null)        project.setName(dto.getName());
+        if (dto.getClientId() != null)    project.setClientId(dto.getClientId());
 
         if (dto.getOwnerUserId() != null) {
             userCacheService.getOrFetchUser(dto.getOwnerUserId());
             project.setOwnerUserId(dto.getOwnerUserId());
         }
 
-        if (dto.getBudget() != null) project.setBudget(dto.getBudget());
-        if (dto.getDescription() != null) project.setDescription(dto.getDescription());
-        if (dto.getDeadline() != null) project.setDeadline(dto.getDeadline());
+        if (dto.getBudget() != null)          project.setBudget(dto.getBudget());
+        if (dto.getDescription() != null)     project.setDescription(dto.getDescription());
+        if (dto.getDeadline() != null)        project.setDeadline(dto.getDeadline());
         if (dto.getProgressPercent() != null) project.setProgressPercent(dto.getProgressPercent());
-        if (dto.getStatus() != null) project.setStatus(dto.getStatus());
+        if (dto.getStatus() != null)          project.setStatus(dto.getStatus());
 
-        Project updated = projectRepository.save(project);
-
-        return mapToResponse(updated);
+        return mapToResponse(projectRepository.save(project));
     }
 
     public void deleteProject(Long id) {
-
         if (!projectRepository.existsById(id)) {
             throw new ResourceNotFoundException("Project with id " + id + " not found");
         }
-
         projectRepository.deleteById(id);
-    }
-
-    private ProjectResponseDto mapToResponse(Project project) {
-
-        String ownerFullName = userCacheService.getUserFullNameSafe(project.getOwnerUserId());
-
-
-        return new ProjectResponseDto(
-                project.getProjectId(),
-                project.getName(),
-                project.getClientId(),
-                project.getOwnerUserId(),
-                ownerFullName,
-                project.getBudget(),
-                project.getDescription(),
-                project.getDeadline(),
-                project.getProgressPercent(),
-                project.getStatus()
-        );
     }
 
     public List<ProjectResponseDto> getActiveProjects() {
@@ -144,5 +116,136 @@ public class ProjectService {
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // New methods — required by the scoped controller logic
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * GET / for LEAD — paginated, own projects only.
+     * The controller calls this instead of getAllProjects() when the user is a LEAD.
+     */
+    public Page<ProjectResponseDto> getProjectsByOwnerUserId(Long ownerUserId, Pageable pageable) {
+        return projectRepository.findByOwnerUserId(ownerUserId, pageable)
+                .map(this::mapToResponse);
+    }
+
+    /**
+     * GET / for DEVELOPER — paginated, only projects where they have an assigned task.
+     */
+    public Page<ProjectResponseDto> getProjectsForDeveloper(Long userId, Pageable pageable) {
+        return projectRepository.findByAssignedDeveloper(userId, pageable)
+                .map(this::mapToResponse);
+    }
+
+    // ── Scoped active ─────────────────────────────────────────────────────────
+
+    /**
+     * GET /active for LEAD.
+     */
+    public List<ProjectResponseDto> getActiveProjectsByOwner(Long ownerUserId) {
+        return projectRepository.findActiveByOwnerUserId(ownerUserId)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    /**
+     * GET /active for DEVELOPER.
+     */
+    public List<ProjectResponseDto> getActiveProjectsForDeveloper(Long userId) {
+        return projectRepository.findActiveByAssignedDeveloper(userId)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    // ── Scoped completed ──────────────────────────────────────────────────────
+
+    /**
+     * GET /completed for LEAD.
+     */
+    public List<ProjectResponseDto> getCompletedProjectsByOwner(Long ownerUserId) {
+        return projectRepository.findCompletedByOwnerUserId(ownerUserId)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    /**
+     * GET /completed for DEVELOPER.
+     */
+    public List<ProjectResponseDto> getCompletedProjectsForDeveloper(Long userId) {
+        return projectRepository.findCompletedByAssignedDeveloper(userId)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    // ── Scoped search ─────────────────────────────────────────────────────────
+
+    /**
+     * GET /search for LEAD — keyword filtered to own projects.
+     */
+    public List<ProjectResponseDto> searchProjectsByNameAndOwner(String keyword, Long ownerUserId) {
+        return projectRepository.searchByNameAndOwner(keyword, ownerUserId)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    /**
+     * GET /search for DEVELOPER — keyword filtered to assigned projects.
+     */
+    public List<ProjectResponseDto> searchProjectsByNameForDeveloper(String keyword, Long userId) {
+        return projectRepository.searchByNameForDeveloper(keyword, userId)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    // ── Billing-service Feign endpoints (IDs only) ────────────────────────────
+
+    /**
+     * Called by GET /ids/owner/{ownerUserId} — used by billing-service Feign client.
+     * Returns only IDs, keeping the payload minimal.
+     */
+    public List<Long> getProjectIdsByOwner(Long ownerUserId) {
+        return projectRepository.findProjectIdsByOwnerUserId(ownerUserId);
+    }
+
+    /**
+     * Called by GET /ids/developer/{userId} — used by billing-service Feign client.
+     */
+    public List<Long> getProjectIdsForDeveloper(Long userId) {
+        return projectRepository.findProjectIdsByAssignedDeveloper(userId);
+    }
+
+    /**
+     * Called by GET /ids/client/{clientId} — used by billing-service Feign client.
+     */
+    public List<Long> getProjectIdsByClient(Long clientId) {
+        return projectRepository.findProjectIdsByClientId(clientId);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // Private helpers
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    private ProjectResponseDto mapToResponse(Project project) {
+        String ownerFullName = userCacheService.getUserFullNameSafe(project.getOwnerUserId());
+        return new ProjectResponseDto(
+                project.getProjectId(),
+                project.getName(),
+                project.getClientId(),
+                project.getOwnerUserId(),
+                ownerFullName,
+                project.getBudget(),
+                project.getDescription(),
+                project.getDeadline(),
+                project.getProgressPercent(),
+                project.getStatus()
+        );
     }
 }

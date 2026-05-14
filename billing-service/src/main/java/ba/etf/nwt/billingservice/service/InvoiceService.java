@@ -1,5 +1,6 @@
 package ba.etf.nwt.billingservice.service;
 
+import ba.etf.nwt.billingservice.client.ProjectServiceClient;
 import ba.etf.nwt.billingservice.dto.*;
 import ba.etf.nwt.billingservice.entity.Invoice;
 import ba.etf.nwt.billingservice.entity.TimeEntry;
@@ -8,6 +9,7 @@ import ba.etf.nwt.billingservice.model.enums.InvoiceStatus;
 import ba.etf.nwt.billingservice.repository.InvoiceRepository;
 import ba.etf.nwt.billingservice.repository.TimeEntryRepository;
 import jakarta.transaction.Transactional;
+import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -22,16 +24,12 @@ import java.util.Map;
 
 @Service
 @Transactional
+@AllArgsConstructor
 public class InvoiceService {
 
     private final InvoiceRepository invoiceRepository;
     private final TimeEntryRepository timeEntryRepository;
-
-    public InvoiceService(InvoiceRepository invoiceRepository,
-                          TimeEntryRepository timeEntryRepository) {
-        this.invoiceRepository = invoiceRepository;
-        this.timeEntryRepository = timeEntryRepository;
-    }
+    private final ProjectServiceClient projectClient;
 
     public List<InvoiceResponseDto> getAllInvoices() {
         return invoiceRepository.findAll()
@@ -207,7 +205,7 @@ public class InvoiceService {
             }
             Invoice invoice = new Invoice();
             invoice.setProjectId(dto.getProjectId());
-            invoice.setIssueDate(dto.getIssueDate());
+            invoice.setIssueDate(new Date());
             invoice.setHourlyRate(dto.getHourlyRate());
             invoice.setExtraCosts(dto.getExtraCosts() != null ? dto.getExtraCosts() : 0.0);
             invoice.setTotalHours(0.0);
@@ -304,6 +302,132 @@ public class InvoiceService {
         return result;
     }
 
+    // ── LEAD: invoices for all projects this lead owns ────────────────────────
+
+    public List<InvoiceResponseDto> getInvoicesByProjectOwner(Long ownerUserId) {
+        List<Long> projectIds = projectClient.getProjectIdsByOwner(ownerUserId);
+        return invoiceRepository.findByProjectIdIn(projectIds).stream().map(this::mapToResponse).toList();
+    }
+
+    public Page<InvoiceResponseDto> getInvoicesByProjectOwnerPaginated(
+            Long ownerUserId, int page, int size, String sortBy, Sort.Direction direction) {
+        List<Long> projectIds = projectClient.getProjectIdsByOwner(ownerUserId);
+        Page<Invoice> invoices = invoiceRepository.findByProjectIdIn(
+                projectIds,
+                PageRequest.of(page, size, Sort.by(direction, sortBy)));
+        return invoices.map(this::mapToResponse);
+    }
+    public Page<InvoiceResponseDto> getInvoicesByStatusAndOwnerPaginated(
+            Long ownerUserId,
+            InvoiceStatus status,
+            int page,
+            int size) {
+
+        List<Long> projectIds =
+                projectClient.getProjectIdsByOwner(ownerUserId);
+
+        if (projectIds.isEmpty()) {
+            return Page.empty();
+        }
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "issueDate")
+        );
+
+        return invoiceRepository.findByStatusAndProjectIdIn(
+                        status,
+                        projectIds,
+                        pageable)
+                .map(this::mapToResponse);
+    }
+
+    // ── DEVELOPER: invoices for all projects they are assigned to ─────────────
+    // A developer is in a project if they have an assigned task there.
+    // The project-service exposes GET /api/projects (scoped) which, for a DEVELOPER,
+    // already returns only their projects. We call that endpoint to get the ids.
+
+    public List<InvoiceResponseDto> getInvoicesByDeveloper(Long developerUserId) {
+        List<Long> projectIds = projectClient.getProjectIdsForDeveloper(developerUserId);
+        return invoiceRepository.findByProjectIdIn(projectIds).stream().map(this::mapToResponse).toList();
+    }
+
+    public Page<InvoiceResponseDto> getInvoicesByDeveloperPaginated(
+            Long developerUserId, int page, int size, String sortBy, Sort.Direction direction) {
+        List<Long> projectIds = projectClient.getProjectIdsForDeveloper(developerUserId);
+        Page<Invoice> invoices = invoiceRepository.findByProjectIdIn(
+                projectIds,
+                PageRequest.of(page, size, Sort.by(direction, sortBy)));
+        return invoices.map(this::mapToResponse);
+    }
+    public Page<InvoiceResponseDto> getInvoicesByStatusAndDeveloperPaginated(
+            Long developerUserId,
+            InvoiceStatus status,
+            int page,
+            int size) {
+
+        List<Long> projectIds =
+                projectClient.getProjectIdsForDeveloper(developerUserId);
+
+        if (projectIds.isEmpty()) {
+            return Page.empty();
+        }
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "issueDate")
+        );
+
+        return invoiceRepository.findByStatusAndProjectIdIn(
+                        status,
+                        projectIds,
+                        pageable)
+                .map(this::mapToResponse);
+    }
+
+    // ── CLIENT: invoices for their project ────────────────────────────────────
+
+    public List<InvoiceResponseDto> getInvoicesByClient(Long clientUserId) {
+        List<Long> projectIds = projectClient.getProjectIdsByClient(clientUserId);
+        return invoiceRepository.findByProjectIdIn(projectIds).stream().map(this::mapToResponse).toList();
+    }
+
+    public Page<InvoiceResponseDto> getInvoicesByClientPaginated(
+            Long clientUserId, int page, int size, String sortBy, Sort.Direction direction) {
+        List<Long> projectIds = projectClient.getProjectIdsByClient(clientUserId);
+        Page<Invoice> invoices = invoiceRepository.findByProjectIdIn(
+                projectIds,
+                PageRequest.of(page, size, Sort.by(direction, sortBy)));
+        return invoices.map(this::mapToResponse);
+    }
+
+    public Page<InvoiceResponseDto> getInvoicesByStatusAndClientPaginated(
+            Long clientId,
+            InvoiceStatus status,
+            int page,
+            int size) {
+
+        List<Long> projectIds =
+                projectClient.getProjectIdsByClient(clientId);
+
+        if (projectIds.isEmpty()) {
+            return Page.empty();
+        }
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "issueDate")
+        );
+
+        return invoiceRepository.findByStatusAndProjectIdIn(
+                        status,
+                        projectIds,
+                        pageable)
+                .map(this::mapToResponse);
+    }
     // ── Shared helpers ────────────────────────────────────────────────────────
 
     private Double calculateTotalAmount(Invoice invoice) {

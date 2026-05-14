@@ -15,7 +15,6 @@ public class InvoiceCreateDto {
     @NotNull(message = "projectId is required")
     private Long projectId;
 
-    @NotNull(message = "issueDate is required")
     private Date issueDate;
 
     @NotNull(message = "hourlyRate is required")

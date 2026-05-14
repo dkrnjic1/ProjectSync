@@ -11,68 +11,165 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import ba.etf.nwt.projectservice.security.ProjectAuthorizationService;
+import ba.etf.nwt.projectservice.security.SecurityUtils;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/projects")
+@RequiredArgsConstructor
 public class ProjectController {
 
-    private final ProjectService projectService;
+    private final ProjectService             projectService;
+    private final ProjectAuthorizationService authz;
 
-    public ProjectController(ProjectService projectService) {
-        this.projectService = projectService;
-    }
-
-
+    /**
+     * GET /api/projects
+     *
+     * ADMIN      → all projects (paginated)
+     * LEAD       → only projects they own
+     * DEVELOPER  → only projects where they have at least one assigned task
+     * CLIENT     → not allowed here — they use GET /client/{clientId}
+     */
     @GetMapping
     public Page<ProjectResponseDto> getAllProjects(Pageable pageable) {
-        return projectService.getAllProjects(pageable);
+        if (SecurityUtils.isAdmin()) {
+            return projectService.getAllProjects(pageable);
+        }
+        if (SecurityUtils.isLead()) {
+            return projectService.getProjectsByOwnerUserId(SecurityUtils.currentUserId(), pageable);
+        }
+        if (SecurityUtils.isDeveloper()) {
+            return projectService.getProjectsForDeveloper(SecurityUtils.currentUserId(), pageable);
+        }
+        // CLIENT has no paginated project list — direct them to /client/{clientId}
+        throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN,
+                "Clients should use GET /api/projects/client/{clientId}");
     }
 
+    /**
+     * GET /api/projects/{id}
+     * Visibility check: ADMIN, owning LEAD, assigned DEVELOPER, project CLIENT.
+     */
     @GetMapping("/{id}")
     public ProjectResponseDto getProjectById(@PathVariable Long id) {
+        authz.assertCanReadProject(id);
         return projectService.getProjectById(id);
     }
 
+    /**
+     * GET /api/projects/client/{clientId}
+     * ADMIN or the CLIENT whose id matches.
+     */
     @GetMapping("/client/{clientId}")
     public List<ProjectResponseDto> getProjectsByClientId(@PathVariable Long clientId) {
+        authz.assertCanListByClient(clientId);
         return projectService.getProjectsByClientId(clientId);
     }
 
+    /**
+     * GET /api/projects/owner/{ownerUserId}
+     * ADMIN or the LEAD themselves.
+     */
     @GetMapping("/owner/{ownerUserId}")
     public List<ProjectResponseDto> getProjectsByOwner(@PathVariable Long ownerUserId) {
+        authz.assertCanListByOwner(ownerUserId);
         return projectService.getProjectsByOwnerUserId(ownerUserId);
     }
 
+    /**
+     * POST /api/projects
+     * ADMIN or LEAD — LEAD automatically becomes the owner.
+     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProjectResponseDto createProject(@Valid @RequestBody ProjectCreateDto dto) {
+        authz.assertCanCreateProject();
+        // Inject the current user as owner so a LEAD cannot spoof a different ownerUserId
+        dto.setOwnerUserId(SecurityUtils.currentUserId());
         return projectService.createProject(dto);
     }
 
+    /**
+     * PUT /api/projects/{id}
+     * ADMIN or the LEAD who owns the project.
+     */
     @PutMapping("/{id}")
-    public ProjectResponseDto updateProject(@PathVariable Long id,
-                                            @Valid @RequestBody ProjectUpdateDto dto) {
+    public ProjectResponseDto updateProject(
+            @PathVariable Long id,
+            @Valid @RequestBody ProjectUpdateDto dto) {
+        authz.assertCanModifyProject(id);
         return projectService.updateProject(id, dto);
     }
 
+    /**
+     * DELETE /api/projects/{id}
+     * ADMIN only.
+     */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProject(@PathVariable Long id) {
+        authz.assertCanDeleteProject();
         projectService.deleteProject(id);
     }
 
+    /**
+     * GET /api/projects/active
+     * ADMIN → all active; LEAD → own active; DEVELOPER → active projects they are assigned to.
+     * CLIENT is excluded — they see their project via /client/{clientId}.
+     */
     @GetMapping("/active")
     public List<ProjectResponseDto> getActiveProjects() {
-        return projectService.getActiveProjects();
+        if (SecurityUtils.isAdmin()) {
+            return projectService.getActiveProjects();
+        }
+        if (SecurityUtils.isLead()) {
+            return projectService.getActiveProjectsByOwner(SecurityUtils.currentUserId());
+        }
+        if (SecurityUtils.isDeveloper()) {
+            return projectService.getActiveProjectsForDeveloper(SecurityUtils.currentUserId());
+        }
+        throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN);
     }
 
+    /**
+     * GET /api/projects/completed
+     * Same visibility rules as /active.
+     */
     @GetMapping("/completed")
     public List<ProjectResponseDto> getCompletedProjects() {
-        return projectService.getCompletedProjects();
+        if (SecurityUtils.isAdmin()) {
+            return projectService.getCompletedProjects();
+        }
+        if (SecurityUtils.isLead()) {
+            return projectService.getCompletedProjectsByOwner(SecurityUtils.currentUserId());
+        }
+        if (SecurityUtils.isDeveloper()) {
+            return projectService.getCompletedProjectsForDeveloper(SecurityUtils.currentUserId());
+        }
+        throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN);
     }
 
+    /**
+     * GET /api/projects/search?keyword=
+     * ADMIN → global search; LEAD → within own projects; DEVELOPER → within assigned projects.
+     */
     @GetMapping("/search")
     public List<ProjectResponseDto> searchProjects(@RequestParam String keyword) {
-        return projectService.searchProjectsByName(keyword);
+        if (SecurityUtils.isAdmin()) {
+            return projectService.searchProjectsByName(keyword);
+        }
+        if (SecurityUtils.isLead()) {
+            return projectService.searchProjectsByNameAndOwner(keyword, SecurityUtils.currentUserId());
+        }
+        if (SecurityUtils.isDeveloper()) {
+            return projectService.searchProjectsByNameForDeveloper(keyword, SecurityUtils.currentUserId());
+        }
+        throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN);
     }
 }

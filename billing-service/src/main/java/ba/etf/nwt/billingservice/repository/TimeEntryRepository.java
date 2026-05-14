@@ -52,4 +52,90 @@ public interface TimeEntryRepository extends JpaRepository<TimeEntry, Long> {
     @Modifying
     @Query("DELETE FROM TimeEntry t WHERE t.invoice.invoiceId = :invoiceId")
     int deleteAllByInvoiceId(@Param("invoiceId") Long invoiceId);
+
+    // ── LEAD scoped — entries on projects they own ───────────────────────
+
+    /**
+     * GET / for LEAD — all time entries across projects they own.
+     * Joins via projectId to check ownership.
+     * Note: Project is in a different service, so we rely on the projectId field
+     * stored on TimeEntry and cross-check via a sub-select against the projects
+     * whose ownerUserId matches. Since billing-service has no Project entity,
+     * this query is driven by a list of projectIds fetched from project-service
+     * via Feign and passed in — see TimeEntryService.getTimeEntriesByProjectOwner().
+     */
+    List<TimeEntry> findByProjectIdIn(List<Long> projectIds);
+
+    // ── DEVELOPER scoped — only their own entries on a given invoice ─────
+
+    /**
+     * GET /invoice/{invoiceId} for DEVELOPER — their entries on one invoice only.
+     */
+    @Query("""
+            SELECT t FROM TimeEntry t
+            WHERE t.invoice.invoiceId = :invoiceId
+              AND t.userId = :userId
+            """)
+    List<TimeEntry> findByInvoiceIdAndUserId(
+            @Param("invoiceId") Long invoiceId,
+            @Param("userId") Long userId);
+
+    /**
+     * GET /invoice/{invoiceId}/paginated for DEVELOPER.
+     */
+    @Query("""
+            SELECT t FROM TimeEntry t
+            WHERE t.invoice.invoiceId = :invoiceId
+              AND t.userId = :userId
+            """)
+    Page<TimeEntry> findByInvoiceIdAndUserIdPaginated(
+            @Param("invoiceId") Long invoiceId,
+            @Param("userId") Long userId,
+            Pageable pageable);
+
+    // ─LEAD scoped — entries by a specific user on owned projects ────────
+
+    /**
+     * GET /user/{userId} for LEAD — entries by a developer but only on owned projects.
+     * The projectIds list is resolved via Feign before this query runs.
+     */
+    List<TimeEntry> findByUserIdAndProjectIdIn(Long userId, List<Long> projectIds);
+
+    /**
+     * GET /user/{userId}/paginated for LEAD.
+     */
+    Page<TimeEntry> findByUserIdAndProjectIdIn(Long userId, List<Long> projectIds, Pageable pageable);
+
+    // ──DEVELOPER scoped date-range filter ───────────────────────────────
+
+    /**
+     * GET /invoice/{invoiceId}/date-range for DEVELOPER — their entries in date range.
+     */
+    @Query("""
+            SELECT t FROM TimeEntry t
+            WHERE t.invoice.invoiceId = :invoiceId
+              AND t.userId = :userId
+              AND t.workDate BETWEEN :from AND :to
+            """)
+    List<TimeEntry> findByInvoiceIdAndUserIdAndWorkDateBetween(
+            @Param("invoiceId") Long invoiceId,
+            @Param("userId") Long userId,
+            @Param("from") Date from,
+            @Param("to") Date to);
+
+    // ── DEVELOPER scoped description search ──────────────────────────────
+
+    /**
+     * GET /invoice/{invoiceId}/search for DEVELOPER — keyword search in their entries only.
+     */
+    @Query("""
+            SELECT t FROM TimeEntry t
+            WHERE t.invoice.invoiceId = :invoiceId
+              AND t.userId = :userId
+              AND LOWER(t.description) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            """)
+    List<TimeEntry> searchByDescriptionAndUser(
+            @Param("invoiceId") Long invoiceId,
+            @Param("userId") Long userId,
+            @Param("keyword") String keyword);
 }

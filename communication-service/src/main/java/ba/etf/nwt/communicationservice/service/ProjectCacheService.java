@@ -1,6 +1,7 @@
 package ba.etf.nwt.communicationservice.service;
 
 import ba.etf.nwt.communicationservice.client.ProjectServiceClient;
+import ba.etf.nwt.communicationservice.client.dto.ProjectDto;
 import ba.etf.nwt.communicationservice.entity.ProjectCache;
 import ba.etf.nwt.communicationservice.repository.ProjectCacheRepository;
 import jakarta.transaction.Transactional;
@@ -45,39 +46,70 @@ public class ProjectCacheService {
      * Idempotent: does nothing if a fresh entry already exists.
      */
     public void syncProject(Long projectId) {
+
         Optional<ProjectCache> existing = projectCacheRepository.findByProjectId(projectId);
+
         boolean isStale = existing.map(p ->
-                p.getCachedAt().isBefore(LocalDateTime.now().minusMinutes(STALE_AFTER_MINUTES))
+                p.getCachedAt().isBefore(
+                        LocalDateTime.now().minusMinutes(STALE_AFTER_MINUTES)
+                )
         ).orElse(true);
 
         if (!isStale) {
             return;
         }
 
-        projectServiceClient.getProjectById(projectId).ifPresentOrElse(
-                remote -> {
-                    ProjectCache entry;
+        try {
 
-                    if (existing.isPresent()) {
-                        entry = existing.get();
+            ProjectDto remote = projectServiceClient.getProjectById(projectId);
 
-                        // NEVER change ID of existing entity
-                        entry.setName(remote.getName());
-                        entry.setCachedAt(LocalDateTime.now());
+            ProjectCache entry;
 
-                    } else {
-                        entry = new ProjectCache();
-                        entry.setProjectId(remote.getId());
-                        entry.setName(remote.getName());
-                        entry.setCachedAt(LocalDateTime.now());
-                    }
-                    projectCacheRepository.save(entry);
-                    log.info("Cached/updated project projectId={} name='{}'", projectId, remote.getName());
-                },
-                () -> log.warn("Could not sync project projectId={} — Project Service unreachable", projectId)
-        );
+            if (existing.isPresent()) {
+
+                // Reuse existing managed entity
+                entry = existing.get();
+
+                // NEVER modify primary key of existing entity
+                entry.setName(remote.getName());
+                entry.setOwnerUserId(remote.getOwnerUserId());
+                entry.setClientId(remote.getClientId());
+                entry.setCachedAt(LocalDateTime.now());
+
+            } else {
+
+                // Create new cache row
+                entry = new ProjectCache();
+                entry.setProjectId(remote.getId());
+                entry.setName(remote.getName());
+                entry.setOwnerUserId(remote.getOwnerUserId());
+                entry.setClientId(remote.getClientId());
+                entry.setCachedAt(LocalDateTime.now());
+            }
+
+            projectCacheRepository.save(entry);
+
+            log.info(
+                    "Cached/updated project projectId={} name='{}'",
+                    projectId,
+                    remote.getName()
+            );
+
+        } catch (Exception ex) {
+
+            // Covers:
+            // - 403 (user cannot access project)
+            // - 404
+            // - service unavailable
+            // - Feign/network exceptions
+
+            log.warn(
+                    "Could not sync project projectId={} — {}",
+                    projectId,
+                    ex.getMessage()
+            );
+        }
     }
-
     /**
      * Scheduled refresh — runs every 15 minutes and re-fetches all stale entries.
      */

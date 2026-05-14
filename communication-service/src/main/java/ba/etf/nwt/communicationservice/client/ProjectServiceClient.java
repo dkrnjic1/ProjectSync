@@ -1,31 +1,44 @@
 package ba.etf.nwt.communicationservice.client;
 
-import ba.etf.nwt.communicationservice.dto.ProjectServiceProjectDto;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
+import ba.etf.nwt.communicationservice.client.dto.ProjectDto;
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 
-import java.util.Optional;
+import java.util.List;
 
-@Component
-public class ProjectServiceClient {
+/**
+ * Feign client for the project-service (Eureka: "project-service").
+ *
+ * The project-service GET /api/projects/{id} already applies full role-based
+ * visibility (LEAD: ownerUserId check, DEVELOPER: assigned task check).
+ * If the current user has no access, the call returns 403, which
+ * CommentAuthorizationService catches and re-throws as a local 403.
+ *
+ * FeignSecurityConfig in the communication service ensures X-User-Id,
+ * X-User-Email, and X-User-Role are forwarded on every outbound Feign call.
+ */
+@FeignClient(name = "project-service", path = "/api/projects")
+public interface ProjectServiceClient {
 
-    private final RestTemplate restTemplate;
+    /**
+     * Fetches minimal project info. Used only to verify visibility —
+     * the returned data itself is not used for business logic here.
+     */
+    @GetMapping("/{projectId}")
+    ProjectDto getProjectById(@PathVariable("projectId") Long projectId);
 
-    private final String projectServiceUrl = "http://project-service/api/projects";
+    /**
+     * IDs of all projects owned by a LEAD.
+     * Used by CommentService.searchCommentsScoped() to scope keyword search.
+     */
+    @GetMapping("/ids/owner/{ownerUserId}")
+    List<Long> getProjectIdsByOwner(@PathVariable("ownerUserId") Long ownerUserId);
 
-    public ProjectServiceClient(RestTemplate restTemplate) {
-        this.restTemplate = restTemplate;
-    }
-
-    public Optional<ProjectServiceProjectDto> getProjectById(Long projectId) {
-        try {
-            String url =  projectServiceUrl + "/" + projectId;
-            ProjectServiceProjectDto dto = restTemplate.getForObject(url, ProjectServiceProjectDto.class);
-            return Optional.ofNullable(dto);
-        } catch (RestClientException e) {
-            return Optional.empty();
-        }
-    }
+    /**
+     * IDs of all projects a DEVELOPER is assigned to (via tasks).
+     * Used by CommentService.searchCommentsScoped() to scope keyword search.
+     */
+    @GetMapping("/ids/developer/{userId}")
+    List<Long> getProjectIdsForDeveloper(@PathVariable("userId") Long userId);
 }

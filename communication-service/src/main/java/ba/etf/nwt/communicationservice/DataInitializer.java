@@ -31,7 +31,7 @@ public class DataInitializer {
 
                 userCacheRepository.saveAll(List.of(u1, u2, u3, u4));
 
-                ProjectCache p1 = new ProjectCache(1L, "Demo Project", LocalDateTime.of(2026, 3, 28, 10, 30));
+                ProjectCache p1 = new ProjectCache(1L, "Demo Project", 3L,4L, LocalDateTime.of(2026, 3, 28, 10, 30));
 
                 projectCacheRepository.save(p1);
 

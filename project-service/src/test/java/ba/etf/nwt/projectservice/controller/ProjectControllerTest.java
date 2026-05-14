@@ -4,6 +4,7 @@ import ba.etf.nwt.projectservice.dto.ProjectCreateDto;
 import ba.etf.nwt.projectservice.dto.ProjectResponseDto;
 import ba.etf.nwt.projectservice.exception.GlobalExceptionHandler;
 import ba.etf.nwt.projectservice.exception.ResourceNotFoundException;
+import ba.etf.nwt.projectservice.security.ProjectAuthorizationService;
 import ba.etf.nwt.projectservice.service.ProjectService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -26,9 +27,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ProjectControllerTest {
 
     private final ProjectService projectService = mock(ProjectService.class);
+    private final ProjectAuthorizationService projectAuthorizationService = mock(ProjectAuthorizationService.class);
 
     private final MockMvc mockMvc = MockMvcBuilders
-            .standaloneSetup(new ProjectController(projectService))
+            .standaloneSetup(new ProjectController(projectService, projectAuthorizationService))
             .setControllerAdvice(new GlobalExceptionHandler())
             .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver()) // <-- FIX
             .build();

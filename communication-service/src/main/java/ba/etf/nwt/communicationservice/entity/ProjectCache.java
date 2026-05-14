@@ -21,6 +21,12 @@ public class ProjectCache {
     @Column(name = "name", nullable = false)
     private String name;
 
+    @Column(name = "ownerUserId", nullable = false)
+    private Long ownerUserId;
+
+    @Column(name = "clientId", nullable = false)
+    private Long clientId;
+
     @Column(name = "cached_at", nullable = false)
     private LocalDateTime cachedAt;
 }

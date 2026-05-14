@@ -25,7 +25,6 @@ public class Invoice {
     private Long projectId;
 
     @Column(name = "issue_date", nullable = false)
-    @Temporal(TemporalType.DATE)
     private Date issueDate;
 
     @Column(name = "total_hours", nullable = false)

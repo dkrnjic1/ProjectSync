@@ -5,6 +5,7 @@ import ba.etf.nwt.projectservice.dto.TaskResponseDto;
 import ba.etf.nwt.projectservice.dto.TaskStatusUpdateDto;
 import ba.etf.nwt.projectservice.exception.GlobalExceptionHandler;
 import ba.etf.nwt.projectservice.exception.ResourceNotFoundException;
+import ba.etf.nwt.projectservice.security.ProjectAuthorizationService;
 import ba.etf.nwt.projectservice.service.TaskService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -27,9 +28,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TaskControllerTest {
 
     private final TaskService taskService = mock(TaskService.class);
+    private final ProjectAuthorizationService projectAuthorizationService = mock(ProjectAuthorizationService.class);
+
 
     private final MockMvc mockMvc = MockMvcBuilders
-            .standaloneSetup(new TaskController(taskService))
+            .standaloneSetup(new TaskController(taskService, projectAuthorizationService))
             .setControllerAdvice(new GlobalExceptionHandler())
             .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())  // <-- DODATI
             .build();

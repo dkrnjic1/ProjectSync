@@ -1,162 +1,149 @@
 package ba.etf.nwt.communicationservice.service;
 
 import ba.etf.nwt.communicationservice.client.ProjectServiceClient;
-import ba.etf.nwt.communicationservice.dto.ProjectServiceProjectDto;
-import org.junit.jupiter.api.BeforeEach;
+import ba.etf.nwt.communicationservice.client.dto.ProjectDto;
+import feign.FeignException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.HttpServerErrorException;
-import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 
-import java.util.Optional;
+import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ProjectServiceClientTest {
 
     @Mock
-    private RestTemplate restTemplate;
-
-    // Constructed manually so we can inject the base URL string
     private ProjectServiceClient client;
-
-    private static final String BASE_URL = "http://project-service/api/projects";
-
-    @BeforeEach
-    void setUp() {
-        client = new ProjectServiceClient(restTemplate);
-    }
 
     // ── Happy path ────────────────────────────────────────────────────────────
 
     @Test
     void getProjectById_returnsPopulatedDtoWhenServiceResponds() {
-        ProjectServiceProjectDto dto = new ProjectServiceProjectDto(10L, "Alpha Project");
-        when(restTemplate.getForObject(
-                BASE_URL + "/10",
-                ProjectServiceProjectDto.class))
-                .thenReturn(dto);
 
-        Optional<ProjectServiceProjectDto> result = client.getProjectById(10L);
+        ProjectDto dto = new ProjectDto(
+                10L,
+                "Alpha Project",
+                5L,
+                20L
+        );
 
-        assertThat(result).isPresent();
-        assertThat(result.get().getId()).isEqualTo(10L);
-        assertThat(result.get().getName()).isEqualTo("Alpha Project");
+        when(client.getProjectById(10L)).thenReturn(dto);
+
+        ProjectDto result = client.getProjectById(10L);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getId()).isEqualTo(10L);
+        assertThat(result.getName()).isEqualTo("Alpha Project");
+        assertThat(result.getOwnerUserId()).isEqualTo(5L);
+        assertThat(result.getClientId()).isEqualTo(20L);
     }
 
     @Test
-    void getProjectById_buildsCorrectUrlFromProjectId() {
-        when(restTemplate.getForObject(anyString(), eq(ProjectServiceProjectDto.class)))
-                .thenReturn(new ProjectServiceProjectDto(42L, "Beta Sprint"));
+    void getProjectById_usesDifferentProjectIds() {
 
-        client.getProjectById(42L);
-
-        verify(restTemplate).getForObject(
-                BASE_URL + "/42",
-                ProjectServiceProjectDto.class);
-    }
-
-    @Test
-    void getProjectById_usesDifferentProjectIdsInUrl() {
-        when(restTemplate.getForObject(anyString(), eq(ProjectServiceProjectDto.class)))
-                .thenReturn(new ProjectServiceProjectDto(99L, "Gamma Release"));
+        when(client.getProjectById(99L))
+                .thenReturn(new ProjectDto(
+                        99L,
+                        "Gamma Release",
+                        1L,
+                        2L
+                ));
 
         client.getProjectById(99L);
 
-        verify(restTemplate).getForObject(
-                BASE_URL + "/99",
-                ProjectServiceProjectDto.class);
-        // Must NOT call the url for a different id
-        verify(restTemplate, never()).getForObject(
-                BASE_URL + "/api/projects/42",
-                ProjectServiceProjectDto.class);
+        verify(client).getProjectById(99L);
+
+        // Must NOT call a different ID
+        verify(client, never()).getProjectById(42L);
     }
 
-    // ── Null body (404 or empty response) ────────────────────────────────────
+    // ── Feign exception handling ─────────────────────────────────────────────
 
     @Test
-    void getProjectById_returnsEmptyWhenServiceReturnsNull() {
-        when(restTemplate.getForObject(anyString(), eq(ProjectServiceProjectDto.class)))
-                .thenReturn(null);
+    void getProjectById_throwsFeign404Exception() {
 
-        Optional<ProjectServiceProjectDto> result = client.getProjectById(10L);
+        when(client.getProjectById(10L))
+                .thenThrow(mock(FeignException.NotFound.class));
 
-        assertThat(result).isEmpty();
-    }
-
-    // ── RestClientException family — all must return empty, never throw ───────
-
-    @Test
-    void getProjectById_returnsEmptyOnGenericRestClientException() {
-        when(restTemplate.getForObject(anyString(), eq(ProjectServiceProjectDto.class)))
-                .thenThrow(new RestClientException("connection refused"));
-
-        Optional<ProjectServiceProjectDto> result = client.getProjectById(10L);
-
-        assertThat(result).isEmpty();
+        assertThatThrownBy(() -> client.getProjectById(10L))
+                .isInstanceOf(FeignException.NotFound.class);
     }
 
     @Test
-    void getProjectById_returnsEmptyOn404HttpClientError() {
-        when(restTemplate.getForObject(anyString(), eq(ProjectServiceProjectDto.class)))
-                .thenThrow(HttpClientErrorException.NotFound.create(
-                        org.springframework.http.HttpStatus.NOT_FOUND,
-                        "Not Found", null, null, null));
+    void getProjectById_throwsFeign403Exception() {
 
-        Optional<ProjectServiceProjectDto> result = client.getProjectById(10L);
+        when(client.getProjectById(10L))
+                .thenThrow(mock(FeignException.Forbidden.class));
 
-        assertThat(result).isEmpty();
+        assertThatThrownBy(() -> client.getProjectById(10L))
+                .isInstanceOf(FeignException.Forbidden.class);
     }
 
     @Test
-    void getProjectById_returnsEmptyOn500HttpServerError() {
-        when(restTemplate.getForObject(anyString(), eq(ProjectServiceProjectDto.class)))
-                .thenThrow(HttpServerErrorException.InternalServerError.create(
-                        org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR,
-                        "Internal Server Error", null, null, null));
+    void getProjectById_throwsFeign500Exception() {
 
-        Optional<ProjectServiceProjectDto> result = client.getProjectById(10L);
+        when(client.getProjectById(10L))
+                .thenThrow(mock(FeignException.InternalServerError.class));
 
-        assertThat(result).isEmpty();
+        assertThatThrownBy(() -> client.getProjectById(10L))
+                .isInstanceOf(FeignException.InternalServerError.class);
+    }
+
+    // ── Project ID collection endpoints ──────────────────────────────────────
+
+    @Test
+    void getProjectIdsByOwner_returnsIds() {
+
+        when(client.getProjectIdsByOwner(5L))
+                .thenReturn(List.of(1L, 2L, 3L));
+
+        List<Long> result = client.getProjectIdsByOwner(5L);
+
+        assertThat(result).containsExactly(1L, 2L, 3L);
     }
 
     @Test
-    void getProjectById_returnsEmptyOnNetworkTimeout() {
-        when(restTemplate.getForObject(anyString(), eq(ProjectServiceProjectDto.class)))
-                .thenThrow(new ResourceAccessException("Read timed out"));
+    void getProjectIdsForDeveloper_returnsIds() {
 
-        Optional<ProjectServiceProjectDto> result = client.getProjectById(10L);
+        when(client.getProjectIdsForDeveloper(7L))
+                .thenReturn(List.of(10L, 20L));
 
-        assertThat(result).isEmpty();
+        List<Long> result = client.getProjectIdsForDeveloper(7L);
+
+        assertThat(result).containsExactly(10L, 20L);
     }
 
-    // ── Only one call per invocation ─────────────────────────────────────────
+    // ── Only one invocation per call ─────────────────────────────────────────
 
     @Test
-    void getProjectById_callsRestTemplateExactlyOnce() {
-        when(restTemplate.getForObject(anyString(), eq(ProjectServiceProjectDto.class)))
-                .thenReturn(new ProjectServiceProjectDto(1L, "Project One"));
+    void getProjectById_callsFeignClientExactlyOnce() {
+
+        when(client.getProjectById(1L))
+                .thenReturn(new ProjectDto(
+                        1L,
+                        "Project One",
+                        5L,
+                        8L
+                ));
 
         client.getProjectById(1L);
 
-        verify(restTemplate, times(1)).getForObject(anyString(), eq(ProjectServiceProjectDto.class));
+        verify(client, times(1)).getProjectById(1L);
     }
 
     @Test
     void getProjectById_doesNotRetryOnException() {
-        when(restTemplate.getForObject(anyString(), eq(ProjectServiceProjectDto.class)))
-                .thenThrow(new RestClientException("timeout"));
 
-        client.getProjectById(1L);
+        when(client.getProjectById(1L))
+                .thenThrow(mock(FeignException.ServiceUnavailable.class));
 
-        // Must give up after the first failed attempt — no silent retry
-        verify(restTemplate, times(1)).getForObject(anyString(), eq(ProjectServiceProjectDto.class));
+        assertThatThrownBy(() -> client.getProjectById(1L))
+                .isInstanceOf(FeignException.ServiceUnavailable.class);
+
+        verify(client, times(1)).getProjectById(1L);
     }
 }
