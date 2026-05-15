@@ -35,7 +35,7 @@ public class DataInitializer implements CommandLineRunner {
 
         Project project = new Project();
         project.setName("Demo Project");
-        project.setClientId(100L);
+        project.setClientId(1L);
         project.setOwnerUserId(1L);
         project.setBudget(5000.0);
         project.setDescription("Demo project description");
