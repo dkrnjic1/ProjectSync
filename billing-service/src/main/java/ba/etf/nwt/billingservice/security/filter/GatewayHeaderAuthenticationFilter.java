@@ -14,7 +14,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
-
 @Component
 public class GatewayHeaderAuthenticationFilter extends OncePerRequestFilter {
 
@@ -24,7 +23,7 @@ public class GatewayHeaderAuthenticationFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
-
+        
         String userId = request.getHeader("X-User-Id");
         String email = request.getHeader("X-User-Email");
         String role = request.getHeader("X-User-Role");
@@ -51,6 +50,10 @@ public class GatewayHeaderAuthenticationFilter extends OncePerRequestFilter {
 
             SecurityContextHolder.getContext()
                     .setAuthentication(auth);
+
+            System.out.println("AUTHENTICATION SET");
+        } else {
+            System.out.println("HEADERS MISSING");
         }
 
         filterChain.doFilter(request, response);
