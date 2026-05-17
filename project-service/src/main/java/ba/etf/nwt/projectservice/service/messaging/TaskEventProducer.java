@@ -13,11 +13,12 @@ public class TaskEventProducer {
     private final RabbitTemplate rabbitTemplate;
 
     public void publishTaskAssigned(TaskAssignedEvent event) {
-
         rabbitTemplate.convertAndSend(
                 RabbitMQConfig.EXCHANGE,
                 RabbitMQConfig.TASK_ASSIGNED_KEY,
                 event
         );
+
+        System.out.println("[RabbitMQ] Sent task.assigned event: " + event);
     }
 }

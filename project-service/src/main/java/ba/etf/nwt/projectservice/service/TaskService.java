@@ -56,9 +56,9 @@ public class TaskService {
     }
 
     public TaskResponseDto createTask(TaskCreateDto dto) {
-        if (!projectRepository.existsById(dto.getProjectId())) {
-            throw new ResourceNotFoundException("Project with id " + dto.getProjectId() + " not found");
-        }
+        Project project = projectRepository.findById(dto.getProjectId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Project with id " + dto.getProjectId() + " not found"));
 
         userCacheService.getOrFetchUser(dto.getAssignedUserId());
 
@@ -79,6 +79,9 @@ public class TaskService {
                         saved.getProjectId(),
                         saved.getAssignedUserId(),
                         saved.getTitle(),
+                        project.getName(),
+                        project.getOwnerUserId(),
+                        project.getClientId(),
                         0
                 )
         );

@@ -10,6 +10,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -102,6 +103,21 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(error);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponseDto> handleResponseStatus(ResponseStatusException ex) {
+        int statusCode = ex.getStatusCode().value();
+
+        ErrorResponseDto error = new ErrorResponseDto(
+                "request_error",
+                ex.getReason() != null ? ex.getReason() : "Request failed",
+                statusCode,
+                LocalDateTime.now(),
+                null
+        );
+
+        return ResponseEntity.status(statusCode).body(error);
     }
 
     @ExceptionHandler(Exception.class)
