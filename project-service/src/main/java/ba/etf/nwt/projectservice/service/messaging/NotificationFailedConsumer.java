@@ -9,9 +9,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Component;
+import lombok.extern.slf4j.Slf4j;
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class NotificationFailedConsumer {
 
     private final TaskRepository taskRepository;
@@ -27,10 +29,10 @@ public class NotificationFailedConsumer {
 
         Task task = taskRepository.findById(event.getTaskId())
                 .orElseThrow();
-
+        log.error("Notification creation failed");
         // RETRY
         if (event.getRetryCount() < MAX_RETRIES) {
-
+            log.warn("Compensating transaction triggered for task {}", task.getTaskId());
             rabbitTemplate.convertAndSend(
                     RabbitMQConfig.EXCHANGE,
                     RabbitMQConfig.TASK_ASSIGNED_KEY,

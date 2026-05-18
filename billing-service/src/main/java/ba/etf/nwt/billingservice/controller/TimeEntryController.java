@@ -129,7 +129,7 @@ public class TimeEntryController {
      */
     @PostMapping("/batch")
     public ResponseEntity<List<TimeEntryResponseDto>> createBatch(
-            @Valid @RequestBody List<TimeEntryCreateDto> dtos) {
+            @RequestBody List<@Valid TimeEntryCreateDto> dtos) {
         if (dtos == null || dtos.isEmpty()) {
             return ResponseEntity.badRequest().build();
         }

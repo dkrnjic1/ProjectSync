@@ -125,12 +125,12 @@ public class TimeEntryService {
             throw new IllegalArgumentException("Batch must contain at least one time entry");
         }
 
-        for (TimeEntryCreateDto dto : dtos) {
+        /*for (TimeEntryCreateDto dto : dtos) {
             if (dto.getHours() == null || dto.getHours() <= 0) {
                 throw new IllegalArgumentException(
                         "All time entries must have positive hours");
             }
-        }
+        }*/
 
         Set<Long> invoiceIds = dtos.stream()
                 .map(TimeEntryCreateDto::getInvoiceId)
@@ -156,7 +156,7 @@ public class TimeEntryService {
             entry.setUserId(dto.getUserId());
             entry.setHours(dto.getHours());
             entry.setDescription(dto.getDescription());
-            entry.setWorkDate(dto.getWorkDate());
+            entry.setWorkDate(new Date());
 
             TimeEntry saved = timeEntryRepository.save(entry);
             results.add(mapToResponse(saved));

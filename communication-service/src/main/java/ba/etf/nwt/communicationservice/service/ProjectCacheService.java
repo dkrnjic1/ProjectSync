@@ -49,43 +49,20 @@ public class ProjectCacheService {
 
         Optional<ProjectCache> existing = projectCacheRepository.findByProjectId(projectId);
 
-        boolean isStale = existing.map(p ->
-                p.getCachedAt().isBefore(
-                        LocalDateTime.now().minusMinutes(STALE_AFTER_MINUTES)
-                )
-        ).orElse(true);
-
-        if (!isStale) {
+        if (existing.isPresent()) {
+            log.info("Project {} already in cache", projectId);
             return;
         }
-
         try {
 
             ProjectDto remote = projectServiceClient.getProjectById(projectId);
 
-            ProjectCache entry;
-
-            if (existing.isPresent()) {
-
-                // Reuse existing managed entity
-                entry = existing.get();
-
-                // NEVER modify primary key of existing entity
-                entry.setName(remote.getName());
-                entry.setOwnerUserId(remote.getOwnerUserId());
-                entry.setClientId(remote.getClientId());
-                entry.setCachedAt(LocalDateTime.now());
-
-            } else {
-
-                // Create new cache row
-                entry = new ProjectCache();
+            ProjectCache entry = new ProjectCache();
                 entry.setProjectId(remote.getId());
                 entry.setName(remote.getName());
                 entry.setOwnerUserId(remote.getOwnerUserId());
                 entry.setClientId(remote.getClientId());
                 entry.setCachedAt(LocalDateTime.now());
-            }
 
             projectCacheRepository.save(entry);
 

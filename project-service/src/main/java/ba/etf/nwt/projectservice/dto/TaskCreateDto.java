@@ -21,7 +21,7 @@ public class TaskCreateDto {
     @NotNull(message = "projectId is required")
     private Long projectId;
 
-    @NotNull(message = "assignedUserId is required")
+    //@NotNull(message = "assignedUserId is required")
     private Long assignedUserId;
 
     private Date deadline;

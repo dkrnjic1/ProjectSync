@@ -7,9 +7,11 @@ import ba.etf.nwt.projectservice.repository.TaskRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
+import lombok.extern.slf4j.Slf4j;
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class NotificationSuccessConsumer {
 
     private final TaskRepository taskRepository;
@@ -23,7 +25,7 @@ public class NotificationSuccessConsumer {
                 .orElseThrow();
 
         task.setStatus("ASSIGNED");
-
+        log.info("Notification successfully created");
         taskRepository.save(task);
     }
 }

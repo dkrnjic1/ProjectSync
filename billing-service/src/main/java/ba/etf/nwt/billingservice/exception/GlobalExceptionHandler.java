@@ -30,6 +30,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<ErrorResponseDto> handleDuplicate(DuplicateResourceException ex) {
+        ex.printStackTrace(); // VERY IMPORTANT
+
         ErrorResponseDto error = new ErrorResponseDto(
                 "duplicate",
                 ex.getMessage(),
@@ -58,18 +60,6 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.badRequest().body(error);
-    }
-
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponseDto> handleGeneric(Exception ex) {
-        ErrorResponseDto error = new ErrorResponseDto(
-                "internal_server_error",
-                "Unexpected error occurred",
-                HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                LocalDateTime.now(),
-                null
-        );
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
     }
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleIllegalArgument(
@@ -116,4 +106,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleOtherExceptions(Exception ex) {
         return new ResponseEntity<>(Map.of("error", "server", "message", ex.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
     }*/
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponseDto> handleGeneric(Exception ex) {
+        ErrorResponseDto error = new ErrorResponseDto(
+                "internal_server_error",
+                "Unexpected error occurred",
+                HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                LocalDateTime.now(),
+                null
+        );
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+    }
+
 }

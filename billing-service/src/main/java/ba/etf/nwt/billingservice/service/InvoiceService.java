@@ -8,6 +8,7 @@ import ba.etf.nwt.billingservice.exception.ResourceNotFoundException;
 import ba.etf.nwt.billingservice.model.enums.InvoiceStatus;
 import ba.etf.nwt.billingservice.repository.InvoiceRepository;
 import ba.etf.nwt.billingservice.repository.TimeEntryRepository;
+import feign.FeignException;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -175,7 +176,6 @@ public class InvoiceService {
         }
         if (patch.containsKey("extraCosts")) {
             Object raw = patch.get("extraCosts");
-            if (raw == null) throw new IllegalArgumentException("extraCosts must not be null");
             invoice.setExtraCosts(((Number) raw).doubleValue());
         }
         if (patch.containsKey("clientComment")) {
@@ -229,6 +229,13 @@ public class InvoiceService {
     }
 
     public List<InvoiceResponseDto> getInvoicesByProjectWithTimeEntries(Long projectId) {
+        try {
+            projectClient.getProjectById(projectId);
+        } catch (FeignException.NotFound e) {
+            throw new ResourceNotFoundException(
+                    "Project with id " + projectId + " not found"
+            );
+        }
         return invoiceRepository.findByProjectIdWithTimeEntries(projectId)
                 .stream().map(this::mapToResponse).toList();
     }

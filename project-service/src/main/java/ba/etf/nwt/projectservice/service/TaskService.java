@@ -13,6 +13,7 @@ import ba.etf.nwt.projectservice.repository.ProjectRepository;
 import ba.etf.nwt.projectservice.repository.TaskRepository;
 import ba.etf.nwt.projectservice.service.messaging.TaskEventProducer;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,7 @@ import org.springframework.stereotype.Service;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TaskService {
@@ -71,17 +72,33 @@ public class TaskService {
         task.setPriority(dto.getPriority());
         task.setStatus(dto.getStatus() == null ? "ASSIGNMENT_PENDING" : dto.getStatus().toUpperCase());
 
+        log.info("START task creation");
+
         Task saved = taskRepository.save(task);
 
-        taskEventProducer.publishTaskAssigned(
-                new TaskAssignedEvent(
-                        saved.getTaskId(),
-                        saved.getProjectId(),
-                        saved.getAssignedUserId(),
-                        saved.getTitle(),
-                        0
-                )
-        );
+        log.info("TASK SAVED");
+        try {
+
+            log.info("BEFORE publish");
+
+            taskEventProducer.publishTaskAssigned(
+                    new TaskAssignedEvent(
+                            saved.getTaskId(),
+                            saved.getProjectId(),
+                            saved.getAssignedUserId(),
+                            saved.getTitle(),
+                            0
+                    )
+            );
+
+            log.info("AFTER publish");
+
+        } catch(Exception ex) {
+
+            log.error("PUBLISH FAILED", ex);
+        }
+
+        log.info("EVENT PUBLISHED");
 
         recalculateProjectProgress(dto.getProjectId());
 

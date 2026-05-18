@@ -26,6 +26,5 @@ public class TimeEntryCreateDto {
 
     private String description;
 
-    @NotNull(message = "workDate is required")
     private Date workDate;
 }

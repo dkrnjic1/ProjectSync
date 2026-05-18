@@ -23,10 +23,16 @@ public class GatewayHeaderAuthenticationFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
-        
+
+        System.out.println("=== GATEWAY FILTER HIT ===");
+
         String userId = request.getHeader("X-User-Id");
         String email = request.getHeader("X-User-Email");
         String role = request.getHeader("X-User-Role");
+
+        System.out.println("X-User-Id = " + userId);
+        System.out.println("X-User-Email = " + email);
+        System.out.println("X-User-Role = " + role);
 
         if (userId != null && role != null) {
 
