@@ -69,6 +69,33 @@ public class ProjectController {
         return projectService.getProjectsByClientId(clientId);
     }
 
+    @GetMapping("/ids/owner/{ownerUserId}")
+    public List<Long> getProjectIdsByOwner(@PathVariable Long ownerUserId) {
+        authz.assertCanListByOwner(ownerUserId);
+        return projectService.getProjectIdsByOwner(ownerUserId);
+    }
+
+    @GetMapping("/ids/client/{clientId}")
+    public List<Long> getProjectIdsByClient(@PathVariable Long clientId) {
+        authz.assertCanListByClient(clientId);
+        return projectService.getProjectIdsByClient(clientId);
+    }
+
+    @GetMapping("/ids/developer/{userId}")
+    public List<Long> getProjectIdsForDeveloper(@PathVariable Long userId) {
+        if (
+                !SecurityUtils.isAdmin()
+                        && !(SecurityUtils.isDeveloper() && SecurityUtils.isCurrentUser(userId))
+        ) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "You do not have permission to list project ids for this developer"
+            );
+        }
+
+        return projectService.getProjectIdsForDeveloper(userId);
+    }
+
     /**
      * GET /api/projects/owner/{ownerUserId}
      * ADMIN or the LEAD themselves.

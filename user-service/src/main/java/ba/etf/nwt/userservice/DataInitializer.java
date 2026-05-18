@@ -8,62 +8,71 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 @Configuration
 public class DataInitializer {
 
     @Bean
     CommandLineRunner initData(RoleRepository roleRepository, UserRepository userRepository) {
         return args -> {
-            if (roleRepository.count() == 0 && userRepository.count() == 0) {
+            Map<String, Role> roles = new LinkedHashMap<>();
+            roles.put("ADMIN", findOrCreateRole(roleRepository, "ADMIN"));
+            roles.put("DEVELOPER", findOrCreateRole(roleRepository, "DEVELOPER"));
+            roles.put("LEAD", findOrCreateRole(roleRepository, "LEAD"));
+            roles.put("CLIENT", findOrCreateRole(roleRepository, "CLIENT"));
 
-                Role adminRole = new Role();
-                adminRole.setName("ADMIN");
-                adminRole = roleRepository.save(adminRole);
+            seedUser(userRepository, roles.get("ADMIN"),
+                    "Amina Admin", "amina@projectsync.ba", "admin123", true);
 
-                Role developerRole = new Role();
-                developerRole.setName("DEVELOPER");
-                developerRole = roleRepository.save(developerRole);
+            seedUser(userRepository, roles.get("DEVELOPER"),
+                    "Haris Developer", "haris@projectsync.ba", "haris123", true);
 
-                Role leadRole = new Role();
-                leadRole.setName("LEAD");
-                leadRole = roleRepository.save(leadRole);
+            seedUser(userRepository, roles.get("LEAD"),
+                    "Lejla Lead", "lejla@projectsync.ba", "lejla123", true);
 
-                Role clientRole = new Role();
-                clientRole.setName("CLIENT");
-                clientRole = roleRepository.save(clientRole);
+            seedUser(userRepository, roles.get("CLIENT"),
+                    "Firma Alfa d.o.o.", "alfa@client.ba", "alfa123", true);
 
-                User admin = new User();
-                admin.setRole(adminRole);
-                admin.setFullName("Amina Admin");
-                admin.setEmail("amina@projectsync.ba");
-                admin.setPassword("admin123");
-                admin.setActive(true);
-                userRepository.save(admin);
+            seedUser(userRepository, roles.get("DEVELOPER"),
+                    "Sara Developer", "sara@projectsync.ba", "sara123", true);
 
-                User haris = new User();
-                haris.setRole(developerRole);
-                haris.setFullName("Haris Developer");
-                haris.setEmail("haris@projectsync.ba");
-                haris.setPassword("haris123");
-                haris.setActive(true);
-                userRepository.save(haris);
+            seedUser(userRepository, roles.get("DEVELOPER"),
+                    "Dino Developer", "dino@projectsync.ba", "dino123", true);
 
-                User lejla = new User();
-                lejla.setRole(leadRole);
-                lejla.setFullName("Lejla Lead");
-                lejla.setEmail("lejla@projectsync.ba");
-                lejla.setPassword("lejla123");
-                lejla.setActive(true);
-                userRepository.save(lejla);
+            seedUser(userRepository, roles.get("LEAD"),
+                    "Emir Lead", "emir@projectsync.ba", "emir123", true);
 
-                User alfa = new User();
-                alfa.setRole(clientRole);
-                alfa.setFullName("Firma Alfa d.o.o.");
-                alfa.setEmail("alfa@client.ba");
-                alfa.setPassword("alfa123");
-                alfa.setActive(true);
-                userRepository.save(alfa);
-            }
+            seedUser(userRepository, roles.get("CLIENT"),
+                    "Firma Beta d.o.o.", "beta@client.ba", "beta123", true);
         };
+    }
+
+    private Role findOrCreateRole(RoleRepository roleRepository, String name) {
+        return roleRepository.findByName(name)
+                .orElseGet(() -> {
+                    Role role = new Role();
+                    role.setName(name);
+                    return roleRepository.save(role);
+                });
+    }
+
+    private void seedUser(UserRepository userRepository,
+                          Role role,
+                          String fullName,
+                          String email,
+                          String password,
+                          boolean active) {
+        User user = userRepository.findByEmail(email)
+                .orElseGet(User::new);
+
+        user.setRole(role);
+        user.setFullName(fullName);
+        user.setEmail(email);
+        user.setPassword(password);
+        user.setActive(active);
+
+        userRepository.save(user);
     }
 }

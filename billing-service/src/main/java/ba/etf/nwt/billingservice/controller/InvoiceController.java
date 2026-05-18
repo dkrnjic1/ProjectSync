@@ -177,10 +177,16 @@ public class InvoiceController {
     @PostMapping("/project/{projectId}/bulk-status")
     public ResponseEntity<Map<String, Integer>> bulkUpdateStatus(
             @PathVariable Long projectId,
-            @RequestBody Map<InvoiceStatus, InvoiceStatus> body) {
+            @RequestBody Map<String, InvoiceStatus> body) {
+
         authz.assertCanBulkUpdateStatus();
+
         int updated = invoiceService.bulkUpdateProjectInvoiceStatus(
-                projectId, body.get("fromStatus"), body.get("toStatus"));
+                projectId,
+                body.get("fromStatus"),
+                body.get("toStatus")
+        );
+
         return ResponseEntity.ok(Map.of("updated", updated));
     }
 
