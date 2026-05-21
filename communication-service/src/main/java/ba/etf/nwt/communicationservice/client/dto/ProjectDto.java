@@ -13,7 +13,7 @@ import lombok.Data;
 @Data
 @AllArgsConstructor
 public class ProjectDto {
-    private Long id;
+    private Long projectId;
     private String name;
     private Long ownerUserId;
     private Long clientId;

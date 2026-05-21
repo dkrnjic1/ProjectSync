@@ -108,4 +108,10 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     List<Task> findByProjectIdAndStatusAndAssignedUserId(Long projectId,
                                                          String status,
                                                          Long assignedUserId);
+    /**
+     * Returns distinct userIds of all developers assigned to any task on the project.
+     * Used by the /members endpoint to build notification recipient lists.
+     */
+    @Query("SELECT DISTINCT t.assignedUserId FROM Task t WHERE t.projectId = :projectId")
+    List<Long> findDistinctAssignedUserIdsByProjectId(@Param("projectId") Long projectId);
 }

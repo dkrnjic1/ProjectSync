@@ -1,6 +1,7 @@
 package ba.etf.nwt.communicationservice.client;
 
 import ba.etf.nwt.communicationservice.client.dto.ProjectDto;
+import ba.etf.nwt.communicationservice.client.dto.ProjectMemberDto;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,7 +19,7 @@ import java.util.List;
  * FeignSecurityConfig in the communication service ensures X-User-Id,
  * X-User-Email, and X-User-Role are forwarded on every outbound Feign call.
  */
-@FeignClient(name = "project-service", path = "/api/projects")
+@FeignClient(name = "project-service", contextId = "projectClient", path = "/api/projects")
 public interface ProjectServiceClient {
 
     /**
@@ -27,7 +28,6 @@ public interface ProjectServiceClient {
      */
     @GetMapping("/{projectId}")
     ProjectDto getProjectById(@PathVariable("projectId") Long projectId);
-
     /**
      * IDs of all projects owned by a LEAD.
      * Used by CommentService.searchCommentsScoped() to scope keyword search.
@@ -41,4 +41,7 @@ public interface ProjectServiceClient {
      */
     @GetMapping("/ids/developer/{userId}")
     List<Long> getProjectIdsForDeveloper(@PathVariable("userId") Long userId);
+
+    @GetMapping("/{projectId}/members")
+    ProjectMemberDto getProjectMembers(@PathVariable("projectId") Long projectId);
 }

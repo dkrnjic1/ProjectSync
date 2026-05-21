@@ -1,6 +1,7 @@
 package ba.etf.nwt.projectservice.controller;
 
 import ba.etf.nwt.projectservice.dto.ProjectCreateDto;
+import ba.etf.nwt.projectservice.dto.ProjectMemberDto;
 import ba.etf.nwt.projectservice.dto.ProjectResponseDto;
 import ba.etf.nwt.projectservice.dto.ProjectUpdateDto;
 import ba.etf.nwt.projectservice.service.ProjectService;
@@ -8,6 +9,7 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -171,5 +173,29 @@ public class ProjectController {
         }
         throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.FORBIDDEN);
+    }
+
+    /**
+     * GET /api/projects/{projectId}/members
+     *
+     * Returns ownerUserId, clientId, and all distinct developerIds for a project.
+     * Called internally by communication-service RabbitMQ consumers to resolve
+     * notification recipients. No user authentication context is available in
+     * an async consumer, so this endpoint is permitAll in the security config.
+     *
+     * NOT intended for direct browser calls — it is an internal service endpoint.
+     */
+    @GetMapping("/{projectId}/members")
+    public ProjectMemberDto getProjectMembers(@PathVariable Long projectId) {
+        return projectService.getProjectMembers(projectId);
+    }
+    //internal endpoint for system, used for caching project in other microservices
+
+    @GetMapping("/internal/projects/{id}")
+    public ResponseEntity<ProjectResponseDto> getInternalProject(
+            @PathVariable Long id
+    ) {
+
+        return ResponseEntity.ok(projectService.getProjectByIdInternal(id));
     }
 }

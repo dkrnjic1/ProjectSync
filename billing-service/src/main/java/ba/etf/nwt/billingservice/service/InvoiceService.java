@@ -1,16 +1,22 @@
 package ba.etf.nwt.billingservice.service;
 
 import ba.etf.nwt.billingservice.client.ProjectServiceClient;
+import ba.etf.nwt.billingservice.client.dto.ProjectDto;
 import ba.etf.nwt.billingservice.dto.*;
+import ba.etf.nwt.billingservice.dto.event.InvoiceCreatedEvent;
+import ba.etf.nwt.billingservice.dto.event.InvoiceStatusChangedEvent;
 import ba.etf.nwt.billingservice.entity.Invoice;
 import ba.etf.nwt.billingservice.entity.TimeEntry;
 import ba.etf.nwt.billingservice.exception.ResourceNotFoundException;
 import ba.etf.nwt.billingservice.model.enums.InvoiceStatus;
 import ba.etf.nwt.billingservice.repository.InvoiceRepository;
 import ba.etf.nwt.billingservice.repository.TimeEntryRepository;
+import ba.etf.nwt.billingservice.security.SecurityUtils;
+import ba.etf.nwt.billingservice.service.messaging.BillingEventProducer;
 import feign.FeignException;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -26,11 +32,13 @@ import java.util.Map;
 @Service
 @Transactional
 @AllArgsConstructor
+@Slf4j
 public class InvoiceService {
 
     private final InvoiceRepository invoiceRepository;
     private final TimeEntryRepository timeEntryRepository;
     private final ProjectServiceClient projectClient;
+    private final BillingEventProducer billingEventProducer;
 
     public List<InvoiceResponseDto> getAllInvoices() {
         return invoiceRepository.findAll()
@@ -57,7 +65,7 @@ public class InvoiceService {
 
         Invoice invoice = new Invoice();
         invoice.setProjectId(dto.getProjectId());
-        invoice.setIssueDate(dto.getIssueDate());
+        invoice.setIssueDate(new Date());
         invoice.setHourlyRate(dto.getHourlyRate());
         invoice.setExtraCosts(dto.getExtraCosts());
 
@@ -68,7 +76,23 @@ public class InvoiceService {
         invoice.setTotalAmount(calculateTotalAmount(invoice));
 
         Invoice saved = invoiceRepository.save(invoice);
-
+        // Fetch project info for the event (projectClient already used in authz)
+          try {
+             ProjectDto project = projectClient.getProjectById(dto.getProjectId());
+              billingEventProducer.publishInvoiceCreated(new InvoiceCreatedEvent(
+                                        saved.getInvoiceId(),
+                                        saved.getProjectId(),
+                                        project.getName(),       // add getName() to ProjectDto if not present
+                                        project.getOwnerUserId(),
+                                        project.getClientId(),
+                                          saved.getTotalAmount()   // adjust field name to match your Invoice entity
+                                ));
+          } catch (Exception e) {
+              // Event publish failure must never roll back the invoice save.
+              // Log and continue — the invoice is the source of truth.
+              log.warn("Failed to publish InvoiceCreatedEvent for invoice {}: {}",
+                                        saved.getInvoiceId(), e.getMessage());
+          }
         return mapToResponse(saved);
     }
 
@@ -104,9 +128,31 @@ public class InvoiceService {
         if (dto.getClientComment() != null) {
             invoice.setClientComment(dto.getClientComment());
         }
-
         Invoice updated = invoiceRepository.save(invoice);
 
+        // Only publish when a CLIENT changes the status — LEADs do not trigger
+        // this notification (they own the invoice; notifying themselves is noise).
+        if (SecurityUtils.isClient()) {
+            try {
+                ProjectDto project = projectClient.getProjectById(updated.getProjectId());
+                // Resolve client's full name from UserCache (billing-service user cache)
+                /*String clientFullName = userCacheService.getUserFullNameSafe(
+                                          SecurityUtils.currentUserId());*/
+                String clientFullName = "Firma Alfa";
+                billingEventProducer.publishInvoiceStatusChanged(new InvoiceStatusChangedEvent(
+                                             updated.getInvoiceId(),
+                                             updated.getProjectId(),
+                        project.getName(),
+                        project.getOwnerUserId(),
+                        SecurityUtils.currentUserId(),
+                        clientFullName,
+                        updated.getStatus()
+                                             ));
+            } catch (Exception e) {
+                log.warn("Failed to publish InvoiceStatusChangedEvent for invoice {}: {}",
+                        updated.getInvoiceId(), e.getMessage());
+            }
+        }
         return mapToResponse(updated);
     }
 

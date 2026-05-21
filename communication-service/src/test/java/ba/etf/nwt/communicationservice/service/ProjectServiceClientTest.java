@@ -36,7 +36,7 @@ class ProjectServiceClientTest {
         ProjectDto result = client.getProjectById(10L);
 
         assertThat(result).isNotNull();
-        assertThat(result.getId()).isEqualTo(10L);
+        assertThat(result.getProjectId()).isEqualTo(10L);
         assertThat(result.getName()).isEqualTo("Alpha Project");
         assertThat(result.getOwnerUserId()).isEqualTo(5L);
         assertThat(result.getClientId()).isEqualTo(20L);

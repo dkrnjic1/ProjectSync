@@ -1,12 +1,16 @@
 package ba.etf.nwt.communicationservice.service;
 
 import ba.etf.nwt.communicationservice.client.ProjectServiceClient;
+import ba.etf.nwt.communicationservice.config.RabbitMQConfig;
 import ba.etf.nwt.communicationservice.dto.CommentResponseDto;
+import ba.etf.nwt.communicationservice.dto.event.CommentCreatedEvent;
 import ba.etf.nwt.communicationservice.entity.Comment;
 import ba.etf.nwt.communicationservice.entity.UserCache;
 import ba.etf.nwt.communicationservice.exception.ResourceNotFoundException;
 import ba.etf.nwt.communicationservice.repository.CommentRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -21,15 +25,43 @@ import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class CommentService {
 
     private final CommentRepository    repository;
     private final UserCacheService     userCacheService;
     private final ProjectServiceClient projectClient;
+    private final RabbitTemplate rabbitTemplate;
+
 
     public CommentResponseDto addComment(Comment comment) {
         userCacheService.getOrFetchUser(comment.getUserCache().getUserId());
         Comment saved = repository.save(comment);
+        // Publish event so CommentCreatedConsumer creates notifications async.
+        // Fire-and-forget — publish failure must never roll back the comment save.
+        try {
+            String authorFullName = saved.getUserCache() != null
+                    ? saved.getUserCache().getFullName() : "Someone";
+            String preview = saved.getContent() != null && saved.getContent().length() > 80
+                    ? saved.getContent().substring(0, 80) + "..."
+                    : saved.getContent();
+            rabbitTemplate.convertAndSend(
+                    RabbitMQConfig.EXCHANGE,
+                    RabbitMQConfig.COMMENT_CREATED_KEY,
+                    new CommentCreatedEvent(
+                            saved.getCommentId(),
+                            saved.getProjectId(),
+                            saved.getUserCache().getUserId(),
+                            authorFullName,
+                            preview,
+                            0
+                    )
+            );
+        } catch (Exception e) {
+            log.warn("Failed to publish CommentCreatedEvent for comment {}: {}",
+                    saved.getCommentId(), e.getMessage());
+        }
+
         return mapToDto(saved);
     }
 

@@ -10,6 +10,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.http.HttpMethod;
+
 
 @Configuration
 @EnableWebSecurity
@@ -27,6 +29,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Every request must be authenticated — fine-grained rules
                         // are enforced at the method level via @PreAuthorize.
+                        .requestMatchers(HttpMethod.GET, "/api/projects/*/members").permitAll()
+                        .requestMatchers("/api/projects/internal/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(gatewayFilter, UsernamePasswordAuthenticationFilter.class);

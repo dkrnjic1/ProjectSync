@@ -13,4 +13,5 @@ public class ProjectDto {
     private Long id;
     private Long ownerUserId;   // the LEAD who created/owns the project
     private Long clientId;      // the CLIENT associated with the project
+    private String name;
 }

@@ -1,15 +1,20 @@
 package ba.etf.nwt.projectservice.service;
 
 import ba.etf.nwt.projectservice.dto.ProjectCreateDto;
+import ba.etf.nwt.projectservice.dto.ProjectMemberDto;
 import ba.etf.nwt.projectservice.dto.ProjectResponseDto;
 import ba.etf.nwt.projectservice.dto.ProjectUpdateDto;
+import ba.etf.nwt.projectservice.dto.event.ProjectStatusChangedEvent;
 import ba.etf.nwt.projectservice.entity.Project;
 import ba.etf.nwt.projectservice.exception.ResourceNotFoundException;
 import ba.etf.nwt.projectservice.repository.ProjectRepository;
+import ba.etf.nwt.projectservice.repository.TaskRepository;
+import ba.etf.nwt.projectservice.service.messaging.ProjectEventProducer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.GetMapping;
 
 import java.util.List;
 
@@ -19,6 +24,8 @@ public class ProjectService {
 
     private final ProjectRepository  projectRepository;
     private final UserCacheService   userCacheService;
+    private final TaskRepository taskRepository;
+    private final ProjectEventProducer projectEventProducer;
 
     // ═══════════════════════════════════════════════════════════════════════════
     // Existing methods — preserved exactly, no logic changes
@@ -85,9 +92,23 @@ public class ProjectService {
         if (dto.getDescription() != null)     project.setDescription(dto.getDescription());
         if (dto.getDeadline() != null)        project.setDeadline(dto.getDeadline());
         if (dto.getProgressPercent() != null) project.setProgressPercent(dto.getProgressPercent());
-        if (dto.getStatus() != null)          project.setStatus(dto.getStatus());
-
-        return mapToResponse(projectRepository.save(project));
+        String oldStatus = project.getStatus();
+        boolean statusChanging = dto.getStatus() != null && !dto.getStatus().equals(oldStatus);
+        if (dto.getStatus() != null)           project.setStatus(dto.getStatus());
+        Project updated = projectRepository.save(project);
+        // Publish event AFTER successful save so the event reflects committed state
+        if (statusChanging) {
+            projectEventProducer.publishProjectStatusChanged(
+                    new ProjectStatusChangedEvent(
+                            updated.getProjectId(),
+                            updated.getName(),
+                            oldStatus,
+                            updated.getStatus(),
+                            null // changedByUserId resolved from SecurityContext at call site
+                    )
+            );
+        }
+        return mapToResponse(updated);
     }
 
     public void deleteProject(Long id) {
@@ -228,6 +249,35 @@ public class ProjectService {
     public List<Long> getProjectIdsByClient(Long clientId) {
         return projectRepository.findProjectIdsByClientId(clientId);
     }
+    /**
+     * Returns all member user IDs for a project.
+     * Called by GET /api/projects/{projectId}/members (internal, permit-all).
+     * Used by communication-service RabbitMQ consumers to resolve notification recipients.
+     */
+    public ProjectMemberDto getProjectMembers(Long projectId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Project with id " + projectId + " not found"));
+
+        List<Long> developerIds = taskRepository.findDistinctAssignedUserIdsByProjectId(projectId);
+
+        return new ProjectMemberDto(
+                project.getOwnerUserId(),
+                project.getClientId(),
+                developerIds
+        );
+    }
+    //internal endpoint - used by the system for caching project in other services
+
+    public ProjectResponseDto getProjectByIdInternal(Long id) {
+
+        Project project = projectRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Project not found"));
+
+        return mapToResponse(project);
+    }
+
 
     // ═══════════════════════════════════════════════════════════════════════════
     // Private helpers

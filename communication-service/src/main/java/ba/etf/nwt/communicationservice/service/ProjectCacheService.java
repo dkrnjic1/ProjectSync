@@ -1,10 +1,13 @@
 package ba.etf.nwt.communicationservice.service;
 
+import ba.etf.nwt.communicationservice.client.InternalProjectServiceClient;
 import ba.etf.nwt.communicationservice.client.ProjectServiceClient;
 import ba.etf.nwt.communicationservice.client.dto.ProjectDto;
+import ba.etf.nwt.communicationservice.config.InternalFeignConfig;
 import ba.etf.nwt.communicationservice.entity.ProjectCache;
 import ba.etf.nwt.communicationservice.repository.ProjectCacheRepository;
 import jakarta.transaction.Transactional;
+import lombok.AllArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -16,19 +19,15 @@ import java.util.Optional;
 
 @Service
 @Transactional
+@AllArgsConstructor
 public class ProjectCacheService {
 
     private static final Logger log = LoggerFactory.getLogger(ProjectCacheService.class);
     private static final long STALE_AFTER_MINUTES = 2;
 
     private final ProjectCacheRepository projectCacheRepository;
-    private final ProjectServiceClient projectServiceClient;
+    private final InternalProjectServiceClient projectServiceClient;
 
-    public ProjectCacheService(ProjectCacheRepository projectCacheRepository,
-                               ProjectServiceClient projectServiceClient) {
-        this.projectCacheRepository = projectCacheRepository;
-        this.projectServiceClient = projectServiceClient;
-    }
 
     /**
      * Returns the project name from the local cache.
@@ -55,10 +54,9 @@ public class ProjectCacheService {
         }
         try {
 
-            ProjectDto remote = projectServiceClient.getProjectById(projectId);
-
+            ProjectDto remote = projectServiceClient.getInternalProject(projectId);
             ProjectCache entry = new ProjectCache();
-                entry.setProjectId(remote.getId());
+                entry.setProjectId(remote.getProjectId());
                 entry.setName(remote.getName());
                 entry.setOwnerUserId(remote.getOwnerUserId());
                 entry.setClientId(remote.getClientId());
@@ -79,7 +77,7 @@ public class ProjectCacheService {
             // - 404
             // - service unavailable
             // - Feign/network exceptions
-
+            ex.printStackTrace();
             log.warn(
                     "Could not sync project projectId={} — {}",
                     projectId,
