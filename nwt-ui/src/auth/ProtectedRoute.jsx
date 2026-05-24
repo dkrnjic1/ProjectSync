@@ -1,0 +1,17 @@
+// Ovaj fajl štiti dashboard i ostale stranice.
+// Ako korisnik nije ulogovan, vraća ga na:
+// /login
+
+import { Navigate, useLocation } from 'react-router-dom';
+import { useAuth } from './AuthContext.jsx';
+
+export function ProtectedRoute({ children }) {
+    const { isAuthenticated } = useAuth();
+    const location = useLocation();
+
+    if (!isAuthenticated) {
+        return <Navigate to="/login" replace state={{ from: location }} />;
+    }
+
+    return children;
+}
