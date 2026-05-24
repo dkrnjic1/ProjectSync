@@ -3,7 +3,9 @@ package ba.etf.nwt.apigateway.util;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.Resource;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
@@ -21,7 +23,7 @@ public class JwtUtil {
     private PublicKey publicKey;
 
     @Value("${jwt.public-key.path}")
-    private Resource publicKeyResource;
+    private String publicKeyPath;
 
     @PostConstruct
     public void init() throws Exception {
@@ -29,7 +31,10 @@ public class JwtUtil {
     }
 
     private PublicKey loadPublicKey() throws Exception {
-        try (InputStream inputStream = publicKeyResource.getInputStream()) {
+        ResourceLoader resourceLoader = new DefaultResourceLoader();
+        Resource resource = resourceLoader.getResource("file:" + publicKeyPath);
+
+        try (InputStream inputStream = resource.getInputStream()) {
             String key = new Scanner(inputStream, StandardCharsets.UTF_8)
                     .useDelimiter("\\A")
                     .next();

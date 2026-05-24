@@ -5,6 +5,8 @@ import io.jsonwebtoken.Jwts;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
+import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.core.io.ResourceLoader;
 
 import jakarta.annotation.PostConstruct;
 import java.io.InputStream;
@@ -25,7 +27,10 @@ public class JwtUtil {
     private PublicKey publicKey;
 
     @Value("${jwt.private-key.path}")
-    private Resource privateKeyResource;
+    private String privateKeyPath;
+
+    @Value("${jwt.public-key.path:}")
+    private String publicKeyPath;
 
     private static final long EXPIRATION_TIME = 1000 * 60 * 60;
 
@@ -36,7 +41,11 @@ public class JwtUtil {
     }
 
     private PrivateKey loadPrivateKey() throws Exception {
-        try (InputStream inputStream = privateKeyResource.getInputStream()) {
+        // Koristi DefaultResourceLoader umjesto direktnog Resource
+        ResourceLoader resourceLoader = new DefaultResourceLoader();
+        Resource resource = resourceLoader.getResource("file:" + privateKeyPath);
+
+        try (InputStream inputStream = resource.getInputStream()) {
             String key = new Scanner(inputStream, StandardCharsets.UTF_8)
                     .useDelimiter("\\A")
                     .next();
