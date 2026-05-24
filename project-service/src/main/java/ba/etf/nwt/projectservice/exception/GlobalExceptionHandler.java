@@ -7,6 +7,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -102,6 +103,23 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(error);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponseDto> handleResponseStatusException(
+            ResponseStatusException ex) {
+
+        ErrorResponseDto error = new ErrorResponseDto(
+                ex.getStatusCode().toString().toLowerCase(),
+                ex.getReason(),
+                ex.getStatusCode().value(),
+                LocalDateTime.now(),
+                null
+        );
+
+        return ResponseEntity
+                .status(ex.getStatusCode())
+                .body(error);
     }
 
     @ExceptionHandler(Exception.class)

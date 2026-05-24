@@ -8,6 +8,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -102,10 +103,24 @@ public class GlobalExceptionHandler {
                         "message", ex.getMessage()
                 ));
     }
-    /*@ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, String>> handleOtherExceptions(Exception ex) {
-        return new ResponseEntity<>(Map.of("error", "server", "message", ex.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
-    }*/
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponseDto> handleResponseStatusException(
+            ResponseStatusException ex) {
+
+        ErrorResponseDto error = new ErrorResponseDto(
+                ex.getStatusCode().toString().toLowerCase(),
+                ex.getReason(),
+                ex.getStatusCode().value(),
+                LocalDateTime.now(),
+                null
+        );
+
+        return ResponseEntity
+                .status(ex.getStatusCode())
+                .body(error);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponseDto> handleGeneric(Exception ex) {
         ErrorResponseDto error = new ErrorResponseDto(
