@@ -13,10 +13,5 @@ public class TaskAssignedEvent {
     private Long projectId;
     private Long assignedUserId;
     private String taskTitle;
-
-    private String projectName;
-    private Long ownerUserId;
-    private Long clientId;
-
     private int retryCount;
 }
