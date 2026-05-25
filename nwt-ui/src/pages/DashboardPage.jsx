@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiRequest, normalizeList } from '../api/http.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Status } from '../components/Status.jsx';
+import { FeedbackToast } from '../components/FeedbackToast.jsx';
 
 function formatDate(value) {
     if (!value) return 'N/A';
@@ -78,6 +79,7 @@ export function DashboardPage() {
 
     return (
         <div>
+            <FeedbackToast error={error} info={loading ? 'Loading dashboard data...' : ''} />
             <div className="page-header">
                 <div>
                     <h2>Dashboard</h2>

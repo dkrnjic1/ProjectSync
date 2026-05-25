@@ -81,3 +81,15 @@ export function normalizeList(data) {
     if (Array.isArray(data.data)) return data.data;
     return [];
 }
+
+export function normalizePage(data) {
+    const content = normalizeList(data);
+
+    return {
+        content,
+        page: data?.number ?? data?.page ?? 0,
+        totalPages: data?.totalPages ?? 1,
+        totalElements: data?.totalElements ?? content.length,
+        size: data?.size ?? content.length
+    };
+}

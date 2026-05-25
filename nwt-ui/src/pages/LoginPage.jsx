@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { FeedbackToast } from '../components/FeedbackToast.jsx';
 
 const demoUsers = [
     {
@@ -73,6 +74,7 @@ export function LoginPage() {
 
     return (
         <div className="login-page">
+            <FeedbackToast error={error} info={loading ? 'Logging in...' : ''} />
             <div className="login-card">
                 <h1 className="login-title">NWT Task Manager</h1>
                 <p className="login-subtitle">

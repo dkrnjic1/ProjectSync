@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiRequest, normalizeList } from '../api/http.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Status } from '../components/Status.jsx';
+import { FeedbackToast } from '../components/FeedbackToast.jsx';
 
 export function NotificationsPage() {
     const { auth } = useAuth();
@@ -72,6 +73,7 @@ export function NotificationsPage() {
 
     return (
         <div>
+            <FeedbackToast error={error} success={success} info={loading ? 'Loading notifications...' : ''} />
             <div className="page-header">
                 <div>
                     <h2>Notifications</h2>

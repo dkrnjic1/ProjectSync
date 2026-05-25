@@ -70,7 +70,7 @@ public class TaskService {
         task.setDeadline(dto.getDeadline());
         task.setDescription(dto.getDescription());
         task.setPriority(dto.getPriority());
-        task.setStatus(dto.getStatus() == null ? "ASSIGNMENT_PENDING" : dto.getStatus().toUpperCase());
+        task.setStatus(dto.getStatus() == null ? "TODO" : dto.getStatus().toUpperCase());
 
         log.info("START task creation");
 
@@ -126,7 +126,7 @@ public class TaskService {
             task.setDeadline(dto.getDeadline());
             task.setDescription(dto.getDescription());
             task.setPriority(dto.getPriority());
-            task.setStatus(dto.getStatus() == null ? "ASSIGNMENT_PENDING" : dto.getStatus().toUpperCase());
+            task.setStatus(dto.getStatus() == null ? "TODO" : dto.getStatus().toUpperCase());
 
             affectedProjects.add(dto.getProjectId());
             return task;

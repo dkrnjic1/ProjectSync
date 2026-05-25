@@ -1,7 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { apiRequest, normalizeList } from '../api/http.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { FeedbackToast } from '../components/FeedbackToast.jsx';
 import { Status } from '../components/Status.jsx';
+
+function todayInputValue() {
+    return new Date().toISOString().slice(0, 10);
+}
+
+function createEmptyForm() {
+    return {
+        name: '',
+        clientId: '',
+        budget: '',
+        description: '',
+        deadline: todayInputValue()
+    };
+}
 
 function formatDate(value) {
     if (!value) return 'N/A';
@@ -12,19 +27,12 @@ function formatDate(value) {
     return date.toLocaleDateString();
 }
 
-const emptyForm = {
-    name: '',
-    clientId: '',
-    budget: '',
-    description: '',
-    deadline: ''
-};
-
 export function ProjectsPage() {
     const { auth } = useAuth();
 
     const [projects, setProjects] = useState([]);
-    const [form, setForm] = useState(emptyForm);
+    const [users, setUsers] = useState([]);
+    const [form, setForm] = useState(() => createEmptyForm());
 
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -34,6 +42,29 @@ export function ProjectsPage() {
 
     const canCreateProject = auth?.role === 'ADMIN' || auth?.role === 'LEAD';
 
+    const userById = useMemo(() => {
+        const map = new Map();
+
+        users.forEach((user) => {
+            map.set(String(user.userId), user);
+        });
+
+        return map;
+    }, [users]);
+
+    const clientUsers = useMemo(
+        () => users.filter((user) => user.roleName === 'CLIENT'),
+        [users]
+    );
+
+    function userLabel(userId, fallback) {
+        if (fallback) return fallback;
+        if (!userId && userId !== 0) return 'N/A';
+
+        const user = userById.get(String(userId));
+        return user?.fullName || user?.email || `User ${userId}`;
+    }
+
     async function loadProjects() {
         setLoading(true);
         setError('');
@@ -42,7 +73,7 @@ export function ProjectsPage() {
             const path =
                 auth?.role === 'CLIENT'
                     ? `/api/projects/client/${auth.userId}`
-                    : '/api/projects';
+                    : '/api/projects?page=0&size=1000&sort=projectId,asc';
 
             const data = await apiRequest(path);
             setProjects(normalizeList(data));
@@ -53,8 +84,21 @@ export function ProjectsPage() {
         }
     }
 
+    async function loadUsers() {
+        try {
+            const data = await apiRequest('/api/users');
+            setUsers(normalizeList(data));
+        } catch {
+            setUsers([]);
+        }
+    }
+
+    async function loadData() {
+        await Promise.allSettled([loadProjects(), loadUsers()]);
+    }
+
     useEffect(() => {
-        loadProjects();
+        loadData();
     }, [auth?.role, auth?.userId]);
 
     function updateField(event) {
@@ -82,11 +126,11 @@ export function ProjectsPage() {
                     ownerUserId: Number(auth.userId),
                     budget: Number(form.budget),
                     description: form.description || null,
-                    deadline: form.deadline || null
+                    deadline: form.deadline || todayInputValue()
                 })
             });
 
-            setForm(emptyForm);
+            setForm(createEmptyForm());
             setSuccess('Project created successfully.');
             await loadProjects();
         } catch (err) {
@@ -98,19 +142,19 @@ export function ProjectsPage() {
 
     return (
         <div>
+            <FeedbackToast error={error} success={success} info={saving ? 'Saving changes...' : ''} />
+
             <div className="page-header">
                 <div>
                     <h2>Projects</h2>
                     <p>Projects are loaded from project-service through the API Gateway.</p>
                 </div>
 
-                <button className="secondary-button" onClick={loadProjects}>
+                <button className="secondary-button" onClick={loadData}>
                     Refresh
                 </button>
             </div>
 
-            {error && <div className="error-box">{error}</div>}
-            {success && <div className="success-box">{success}</div>}
             {loading && <div className="info-box">Loading projects...</div>}
 
             <div className="grid grid-2">
@@ -131,15 +175,32 @@ export function ProjectsPage() {
                             </div>
 
                             <div className="form-row">
-                                <label>Client user ID</label>
-                                <input
-                                    name="clientId"
-                                    type="number"
-                                    value={form.clientId}
-                                    onChange={updateField}
-                                    placeholder="4"
-                                    required
-                                />
+                                <label>Client</label>
+
+                                {clientUsers.length > 0 ? (
+                                    <select
+                                        name="clientId"
+                                        value={form.clientId}
+                                        onChange={updateField}
+                                        required
+                                    >
+                                        <option value="">Select client</option>
+                                        {clientUsers.map((client) => (
+                                            <option key={client.userId} value={client.userId}>
+                                                {client.fullName || client.email}
+                                            </option>
+                                        ))}
+                                    </select>
+                                ) : (
+                                    <input
+                                        name="clientId"
+                                        type="number"
+                                        value={form.clientId}
+                                        onChange={updateField}
+                                        placeholder="Client ID"
+                                        required
+                                    />
+                                )}
                             </div>
 
                             <div className="form-row">
@@ -192,7 +253,7 @@ export function ProjectsPage() {
                         CLIENT can see their own projects.
                     </p>
                     <p className="small-text">
-                        For demo data, client user usually has ID 4.
+                        The create form now lists clients by name instead of requiring manual client IDs.
                     </p>
                 </div>
             </div>
@@ -220,8 +281,8 @@ export function ProjectsPage() {
                             <tr key={project.projectId}>
                                 <td>{project.projectId}</td>
                                 <td>{project.name}</td>
-                                <td>{project.clientId}</td>
-                                <td>{project.ownerFullName || project.ownerUserId}</td>
+                                <td>{userLabel(project.clientId, project.clientFullName)}</td>
+                                <td>{userLabel(project.ownerUserId, project.ownerFullName)}</td>
                                 <td>{project.budget}</td>
                                 <td>{formatDate(project.deadline)}</td>
                                 <td>{project.progressPercent ?? 0}%</td>

@@ -1,19 +1,39 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { apiRequest, normalizeList } from '../api/http.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { FeedbackToast } from '../components/FeedbackToast.jsx';
 import { Status } from '../components/Status.jsx';
 
 const taskStatuses = ['TODO', 'IN_PROGRESS', 'DONE', 'BLOCKED'];
+const PAGE_SIZE = 10;
 
-const emptyForm = {
-    title: '',
-    projectId: '',
-    assignedUserId: '',
-    deadline: '',
-    status: 'TODO',
-    priority: 'MEDIUM',
-    description: ''
-};
+const legacyTodoStatuses = ['TODO', 'ASSIGNED', 'ASSIGNMENT_PENDING', 'OPEN'];
+
+function todayInputValue() {
+    return new Date().toISOString().slice(0, 10);
+}
+
+function createEmptyForm() {
+    return {
+        title: '',
+        projectId: '',
+        assignedUserId: '',
+        deadline: todayInputValue(),
+        status: 'TODO',
+        priority: 'MEDIUM',
+        description: ''
+    };
+}
+
+function normalizeTaskStatus(value) {
+    const rawStatus = String(value || 'TODO').toUpperCase();
+
+    if (legacyTodoStatuses.includes(rawStatus)) {
+        return 'TODO';
+    }
+
+    return rawStatus;
+}
 
 function formatDate(value) {
     if (!value) return 'N/A';
@@ -24,14 +44,34 @@ function formatDate(value) {
     return date.toLocaleDateString();
 }
 
+function normalizePage(data) {
+    const content = normalizeList(data);
+
+    return {
+        content,
+        page: data?.number ?? data?.page ?? 0,
+        totalPages: data?.totalPages ?? 1,
+        totalElements: data?.totalElements ?? content.length,
+        size: data?.size ?? content.length
+    };
+}
+
+function paginateList(list, page, size) {
+    const start = page * size;
+    return list.slice(start, start + size);
+}
+
 export function TasksPage() {
     const { auth } = useAuth();
 
-    const [tasks, setTasks] = useState([]);
+    const [allTasks, setAllTasks] = useState([]);
     const [projects, setProjects] = useState([]);
     const [users, setUsers] = useState([]);
 
-    const [form, setForm] = useState(emptyForm);
+    const [form, setForm] = useState(() => createEmptyForm());
+    const [projectFilter, setProjectFilter] = useState('');
+    const [statusFilter, setStatusFilter] = useState('');
+    const [page, setPage] = useState(0);
 
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -45,28 +85,89 @@ export function TasksPage() {
 
     const developerUsers = users.filter((user) => user.roleName === 'DEVELOPER');
 
+    const projectById = useMemo(() => {
+        const map = new Map();
+
+        projects.forEach((project) => {
+            map.set(String(project.projectId), project);
+        });
+
+        return map;
+    }, [projects]);
+
+    const userById = useMemo(() => {
+        const map = new Map();
+
+        users.forEach((user) => {
+            map.set(String(user.userId), user);
+        });
+
+        return map;
+    }, [users]);
+
+    const filteredTasks = useMemo(() => {
+        return allTasks.filter((task) => {
+            const projectMatches = projectFilter
+                ? String(task.projectId) === String(projectFilter)
+                : true;
+
+            const statusMatches = statusFilter
+                ? normalizeTaskStatus(task.status) === statusFilter
+                : true;
+
+            return projectMatches && statusMatches;
+        });
+    }, [allTasks, projectFilter, statusFilter]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredTasks.length / PAGE_SIZE));
+    const safePage = Math.min(page, totalPages - 1);
+    const visibleTasks = paginateList(filteredTasks, safePage, PAGE_SIZE);
+
+    function projectLabel(projectId) {
+        const project = projectById.get(String(projectId));
+        return project?.name || `Project ${projectId}`;
+    }
+
+    function userLabel(userId, fallback) {
+        if (fallback) return fallback;
+        if (!userId && userId !== 0) return 'N/A';
+
+        const user = userById.get(String(userId));
+        return user?.fullName || user?.email || `User ${userId}`;
+    }
+
+    async function loadReferenceData() {
+        const results = await Promise.allSettled([
+            apiRequest('/api/projects?page=0&size=1000&sort=projectId,asc'),
+            apiRequest('/api/users')
+        ]);
+
+        if (results[0].status === 'fulfilled') {
+            setProjects(normalizeList(results[0].value));
+        }
+
+        if (results[1].status === 'fulfilled') {
+            setUsers(normalizeList(results[1].value));
+        }
+    }
+
+    async function loadTasks() {
+        const data = await apiRequest('/api/tasks?page=0&size=1000&sort=taskId,asc');
+        const normalized = normalizePage(data);
+        setAllTasks(normalized.content);
+    }
+
     async function loadData() {
         setLoading(true);
         setError('');
 
         const results = await Promise.allSettled([
-            apiRequest('/api/tasks'),
-            apiRequest('/api/projects'),
-            apiRequest('/api/users')
+            loadTasks(),
+            loadReferenceData()
         ]);
 
-        if (results[0].status === 'fulfilled') {
-            setTasks(normalizeList(results[0].value));
-        } else {
+        if (results[0].status === 'rejected') {
             setError(results[0].reason?.message || 'Failed to load tasks.');
-        }
-
-        if (results[1].status === 'fulfilled') {
-            setProjects(normalizeList(results[1].value));
-        }
-
-        if (results[2].status === 'fulfilled') {
-            setUsers(normalizeList(results[2].value));
         }
 
         setLoading(false);
@@ -76,6 +177,12 @@ export function TasksPage() {
         loadData();
     }, []);
 
+    useEffect(() => {
+        if (page > totalPages - 1) {
+            setPage(Math.max(0, totalPages - 1));
+        }
+    }, [page, totalPages]);
+
     function updateField(event) {
         const { name, value } = event.target;
 
@@ -83,6 +190,16 @@ export function TasksPage() {
             ...current,
             [name]: value
         }));
+    }
+
+    function handleProjectFilterChange(event) {
+        setProjectFilter(event.target.value);
+        setPage(0);
+    }
+
+    function handleStatusFilterChange(event) {
+        setStatusFilter(event.target.value);
+        setPage(0);
     }
 
     async function handleCreateTask(event) {
@@ -99,16 +216,17 @@ export function TasksPage() {
                     title: form.title,
                     projectId: Number(form.projectId),
                     assignedUserId: Number(form.assignedUserId),
-                    deadline: form.deadline || null,
-                    status: form.status,
+                    deadline: form.deadline || todayInputValue(),
+                    status: form.status || 'TODO',
                     description: form.description || null,
                     priority: form.priority || null
                 })
             });
 
-            setForm(emptyForm);
-            setSuccess('Task created successfully. If RabbitMQ and communication-service are running, notification is created too.');
+            setForm(createEmptyForm());
+            setSuccess('Task created successfully. Notification will be created if RabbitMQ and communication-service are running.');
             await loadData();
+            setPage(0);
         } catch (err) {
             setError(err.message || 'Failed to create task.');
         } finally {
@@ -123,9 +241,7 @@ export function TasksPage() {
         try {
             await apiRequest(`/api/tasks/${taskId}/status`, {
                 method: 'PATCH',
-                body: JSON.stringify({
-                    status
-                })
+                body: JSON.stringify({ status })
             });
 
             setSuccess(`Task ${taskId} status changed to ${status}.`);
@@ -137,6 +253,8 @@ export function TasksPage() {
 
     return (
         <div>
+            <FeedbackToast error={error} success={success} info={saving ? 'Saving changes...' : ''} />
+
             <div className="page-header">
                 <div>
                     <h2>Tasks</h2>
@@ -148,8 +266,6 @@ export function TasksPage() {
                 </button>
             </div>
 
-            {error && <div className="error-box">{error}</div>}
-            {success && <div className="success-box">{success}</div>}
             {loading && <div className="info-box">Loading tasks...</div>}
 
             <div className="grid grid-2">
@@ -180,7 +296,7 @@ export function TasksPage() {
                                     <option value="">Select project</option>
                                     {projects.map((project) => (
                                         <option key={project.projectId} value={project.projectId}>
-                                            #{project.projectId} - {project.name}
+                                            {project.name}
                                         </option>
                                     ))}
                                 </select>
@@ -199,7 +315,7 @@ export function TasksPage() {
                                         <option value="">Select developer</option>
                                         {developerUsers.map((user) => (
                                             <option key={user.userId} value={user.userId}>
-                                                #{user.userId} - {user.fullName} ({user.email})
+                                                {user.fullName || user.email}
                                             </option>
                                         ))}
                                     </select>
@@ -209,7 +325,7 @@ export function TasksPage() {
                                         type="number"
                                         value={form.assignedUserId}
                                         onChange={updateField}
-                                        placeholder="2"
+                                        placeholder="Developer user ID"
                                         required
                                     />
                                 )}
@@ -272,13 +388,46 @@ export function TasksPage() {
                         Then login as that DEVELOPER and open Notifications + Tasks.
                     </p>
                     <p className="small-text">
-                        Demo developer user: Haris Developer, user ID 2.
+                        Status filtering now treats old ASSIGNED / ASSIGNMENT_PENDING / OPEN values as TODO.
                     </p>
                 </div>
             </div>
 
             <div className="card" style={{ marginTop: 18 }}>
-                <h3>Task list</h3>
+                <div className="page-header" style={{ marginBottom: 14 }}>
+                    <div>
+                        <h3>Task list</h3>
+                        <p className="small-text">
+                            Showing {visibleTasks.length} of {filteredTasks.length} visible tasks.
+                        </p>
+                    </div>
+
+                    <div className="filter-row">
+                        <div className="form-row filter-control">
+                            <label>Project filter</label>
+                            <select value={projectFilter} onChange={handleProjectFilterChange}>
+                                <option value="">All projects</option>
+                                {projects.map((project) => (
+                                    <option key={project.projectId} value={project.projectId}>
+                                        {project.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="form-row filter-control">
+                            <label>Status filter</label>
+                            <select value={statusFilter} onChange={handleStatusFilterChange}>
+                                <option value="">All statuses</option>
+                                {taskStatuses.map((status) => (
+                                    <option key={status} value={status}>
+                                        {status}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+                </div>
 
                 <div className="table-wrap">
                     <table className="data-table">
@@ -296,49 +445,77 @@ export function TasksPage() {
                         </thead>
 
                         <tbody>
-                        {tasks.map((task) => (
-                            <tr key={task.taskId}>
-                                <td>{task.taskId}</td>
-                                <td>
-                                    <strong>{task.title}</strong>
-                                    <br />
-                                    <span className="small-text">{task.description}</span>
-                                </td>
-                                <td>{task.projectId}</td>
-                                <td>{task.assignedUserFullName || task.assignedUserId}</td>
-                                <td>{formatDate(task.deadline)}</td>
-                                <td>{task.priority || 'N/A'}</td>
-                                <td>
-                                    <Status value={task.status} />
-                                </td>
-                                <td>
-                                    {canChangeStatus ? (
-                                        <select
-                                            value={task.status || 'TODO'}
-                                            onChange={(event) => handleStatusChange(task.taskId, event.target.value)}
-                                        >
-                                            {taskStatuses.map((status) => (
-                                                <option key={status} value={status}>
-                                                    {status}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    ) : (
-                                        <span className="small-text">No permission</span>
-                                    )}
-                                </td>
-                            </tr>
-                        ))}
+                        {visibleTasks.map((task) => {
+                            const normalizedStatus = normalizeTaskStatus(task.status);
 
-                        {tasks.length === 0 && (
+                            return (
+                                <tr key={task.taskId}>
+                                    <td>{task.taskId}</td>
+                                    <td>
+                                        <strong>{task.title}</strong>
+                                        <br />
+                                        <span className="small-text">{task.description}</span>
+                                    </td>
+                                    <td>{task.projectName || projectLabel(task.projectId)}</td>
+                                    <td>{userLabel(task.assignedUserId, task.assignedUserFullName)}</td>
+                                    <td>{formatDate(task.deadline)}</td>
+                                    <td>{task.priority || 'N/A'}</td>
+                                    <td>
+                                        <Status value={normalizedStatus} />
+                                    </td>
+                                    <td>
+                                        {canChangeStatus ? (
+                                            <select
+                                                value={normalizedStatus}
+                                                onChange={(event) => handleStatusChange(task.taskId, event.target.value)}
+                                            >
+                                                {taskStatuses.map((status) => (
+                                                    <option key={status} value={status}>
+                                                        {status}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        ) : (
+                                            <span className="small-text">No permission</span>
+                                        )}
+                                    </td>
+                                </tr>
+                            );
+                        })}
+
+                        {visibleTasks.length === 0 && (
                             <tr>
                                 <td colSpan="8" className="empty-state">
-                                    No tasks visible for this user.
+                                    No tasks visible for this filter.
                                 </td>
                             </tr>
                         )}
                         </tbody>
                     </table>
+                </div>
+
+                <div className="pagination-row">
+                    <button
+                        className="secondary-button"
+                        type="button"
+                        disabled={safePage <= 0 || loading}
+                        onClick={() => setPage((current) => Math.max(0, current - 1))}
+                    >
+                        Previous
+                    </button>
+
+                    <span className="small-text">
+                        Page {safePage + 1} / {totalPages}
+                    </span>
+
+                    <button
+                        className="secondary-button"
+                        type="button"
+                        disabled={safePage + 1 >= totalPages || loading}
+                        onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))}
+                    >
+                        Next
+                    </button>
                 </div>
             </div>
         </div>
