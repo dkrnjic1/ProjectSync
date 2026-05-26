@@ -21,12 +21,17 @@ public class JwtAuthenticationFilter implements GlobalFilter {
         this.webClient = webClientBuilder.baseUrl("http://user-service").build();
     }
 
+
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getURI().getPath();
 
         // Allow login without authentication
-        if (path.equals("/api/auth/login")) {
+        if (path.equals("/api/auth/login") ||
+                path.equals("/actuator/health") ||
+                path.startsWith("/actuator") ||
+                path.equals("/api/users/health/ready") ||
+                path.startsWith("/health")) {
             return chain.filter(exchange);
         }
 

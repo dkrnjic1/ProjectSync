@@ -13,7 +13,9 @@ import org.springframework.web.bind.annotation.*;
 import ba.etf.nwt.userservice.dto.UserBatchCreateDto;
 import org.springframework.data.domain.Page;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/users")
@@ -92,5 +94,15 @@ public class UserController {
     @PatchMapping("/role/{roleId}/deactivate")
     public List<UserResponseDto> deactivateUsersByRole(@PathVariable Long roleId) {
         return userService.deactivateUsersByRole(roleId);
+    }
+
+    @GetMapping("/health/ready")
+    public Map<String, Object> ready() {
+        long userCount = userService.getAllUsers().size();
+        return Map.of(
+                "status", "ready",
+                "userCount", userCount,
+                "timestamp", Instant.now().toString()
+        );
     }
 }
