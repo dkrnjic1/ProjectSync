@@ -8,6 +8,7 @@ import ba.etf.nwt.communicationservice.dto.event.CommentNotificationFailedEvent;
 import ba.etf.nwt.communicationservice.entity.Notification;
 import ba.etf.nwt.communicationservice.model.enums.NotificationType;
 import ba.etf.nwt.communicationservice.repository.NotificationRepository;
+import ba.etf.nwt.communicationservice.service.NotificationWebSocketSender;
 import ba.etf.nwt.communicationservice.service.ProjectCacheService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -46,6 +47,7 @@ public class CommentCreatedConsumer {
     private final RabbitTemplate         rabbitTemplate;
     private final ProjectCacheService    projectCacheService;
     private final ProjectServiceClient   projectServiceClient;
+    private final NotificationWebSocketSender wsSender;              // ← NEW
 
     @RabbitListener(queues = RabbitMQConfig.COMMENT_CREATED_QUEUE)
     public void consume(CommentCreatedEvent event) {
@@ -83,7 +85,9 @@ public class CommentCreatedConsumer {
                 notifications.add(n);
             }
 
-            notificationRepository.saveAll(notifications);
+            List<Notification> saved = notificationRepository.saveAll(notifications);
+
+            wsSender.sendAll(saved);    // ← push over WebSocket
 
             log.info("Created {} COMMENT notifications for comment {} on project {}",
                     notifications.size(), event.getCommentId(), event.getProjectId());

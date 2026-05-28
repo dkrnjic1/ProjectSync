@@ -1,115 +1,64 @@
-import { useEffect, useState } from 'react';
-import { apiRequest, normalizeList } from '../api/http.js';
-import { useAuth } from '../auth/AuthContext.jsx';
-import { Status } from '../components/Status.jsx';
+// NotificationsPage.jsx
+//
+// Updated version of the notifications page.
+// Uses useNotifications() for:
+//   - Initial REST load
+//   - Live WebSocket push (list updates automatically when a notification arrives)
+//   - markAsRead / markAllAsRead with optimistic local state update
+
+import { useNotifications }   from '../hooks/useNotifications.js';
+import { Status }             from '../components/Status.jsx';
 
 export function NotificationsPage() {
-    const { auth } = useAuth();
+    const {
+        notifications,
+        unreadCount,
+        markAsRead,
+        markAllAsRead,
+        loadNotifications,
+        loading,
+        error,
+    } = useNotifications();
 
-    const [notifications, setNotifications] = useState([]);
-    const [unreadCount, setUnreadCount] = useState(0);
-
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState('');
-    const [success, setSuccess] = useState('');
-
-    async function loadNotifications() {
-        if (!auth?.userId) return;
-
-        setLoading(true);
-        setError('');
-
-        try {
-            const [list, count] = await Promise.all([
-                apiRequest(`/api/notifications/user/${auth.userId}`),
-                apiRequest(`/api/notifications/user/${auth.userId}/unread/count`)
-            ]);
-
-            setNotifications(normalizeList(list));
-            setUnreadCount(count);
-        } catch (err) {
-            setError(err.message || 'Failed to load notifications.');
-        } finally {
-            setLoading(false);
-        }
-    }
-
-    useEffect(() => {
-        loadNotifications();
-    }, [auth?.userId]);
-
-    async function markAsRead(id) {
-        setError('');
-        setSuccess('');
-
-        try {
-            await apiRequest(`/api/notifications/mark-read/${id}`, {
-                method: 'POST'
-            });
-
-            setSuccess('Notification marked as read.');
-            await loadNotifications();
-        } catch (err) {
-            setError(err.message || 'Failed to mark notification as read.');
-        }
-    }
-
-    async function markAllAsRead() {
-        setError('');
-        setSuccess('');
-
-        try {
-            const result = await apiRequest(`/api/notifications/user/${auth.userId}/mark-all-read`, {
-                method: 'POST'
-            });
-
-            setSuccess(`Marked as read: ${result?.updated ?? 0}`);
-            await loadNotifications();
-        } catch (err) {
-            setError(err.message || 'Failed to mark all notifications as read.');
-        }
-    }
-
+    // ── Render ──────────────────────────────────────────────────────────────
     return (
         <div>
             <div className="page-header">
                 <div>
                     <h2>Notifications</h2>
-                    <p>Notifications prove communication-service integration and RabbitMQ task-assignment flow.</p>
+                    <p>
+                        Live updates via WebSocket — new notifications appear
+                        automatically without refreshing.
+                    </p>
                 </div>
 
                 <div className="button-row">
                     <button className="secondary-button" onClick={loadNotifications}>
                         Refresh
                     </button>
-
                     <button className="primary-button" onClick={markAllAsRead}>
                         Mark all as read
                     </button>
                 </div>
             </div>
 
-            {error && <div className="error-box">{error}</div>}
-            {success && <div className="success-box">{success}</div>}
-            {loading && <div className="info-box">Loading notifications...</div>}
+            {error   && <div className="error-box">{error}</div>}
+            {loading && <div className="info-box">Loading notifications…</div>}
 
+            {/* Stats row */}
             <div className="grid grid-2">
                 <div className="stat-card">
                     <div className="stat-label">Unread notifications</div>
                     <div className="stat-value">{unreadCount}</div>
                 </div>
 
-                <div className="card">
-                    <h3>Current recipient</h3>
-                    <p>
-                        <strong>User ID:</strong> {auth?.userId}
-                    </p>
-                    <p>
-                        <strong>Email:</strong> {auth?.email}
-                    </p>
+                <div className="stat-card">
+                    <div className="stat-label">Total notifications</div>
+                    <div className="stat-value">{notifications.length}</div>
                 </div>
             </div>
 
+            {/* Notification list */}
             <div className="card" style={{ marginTop: 18 }}>
                 <h3>Notification list</h3>
 
@@ -121,27 +70,43 @@ export function NotificationsPage() {
                             <th>Type</th>
                             <th>Project</th>
                             <th>Message</th>
-                            <th>Read</th>
+                            <th>Status</th>
                             <th>Action</th>
                         </tr>
                         </thead>
 
                         <tbody>
                         {notifications.map((notification) => (
-                            <tr key={notification.id}>
+                            <tr
+                                key={notification.id}
+                                style={{
+                                    background: notification.isRead
+                                        ? 'transparent'
+                                        : '#f0f7ff',
+                                }}
+                            >
                                 <td>{notification.id}</td>
-                                <td>{notification.type}</td>
+
                                 <td>
-                                    {notification.projectName || notification.projectId || 'N/A'}
+                                    <NotificationTypeBadge type={notification.type} />
                                 </td>
+
                                 <td>
-                                    <strong>{notification.title || 'Notification'}</strong>
-                                    <br />
+                                    {notification.projectName ||
+                                        notification.projectId   ||
+                                        'N/A'}
+                                </td>
+
+                                <td>
                                     <span>{notification.message}</span>
                                 </td>
+
                                 <td>
-                                    <Status value={notification.isRead ? 'READ' : 'UNREAD'} />
+                                    <Status
+                                        value={notification.isRead ? 'READ' : 'UNREAD'}
+                                    />
                                 </td>
+
                                 <td>
                                     {!notification.isRead ? (
                                         <button
@@ -151,16 +116,17 @@ export function NotificationsPage() {
                                             Mark read
                                         </button>
                                     ) : (
-                                        <span className="small-text">Already read</span>
+                                        <span className="small-text">Read</span>
                                     )}
                                 </td>
                             </tr>
                         ))}
 
-                        {notifications.length === 0 && (
+                        {notifications.length === 0 && !loading && (
                             <tr>
                                 <td colSpan="6" className="empty-state">
-                                    No notifications for this user.
+                                    No notifications yet. They will appear here
+                                    automatically when received.
                                 </td>
                             </tr>
                         )}
@@ -169,5 +135,32 @@ export function NotificationsPage() {
                 </div>
             </div>
         </div>
+    );
+}
+
+// ── Small helper component ────────────────────────────────────────────────────
+function NotificationTypeBadge({ type }) {
+    const styles = {
+        TASK_ASSIGNMENT:  { background: '#dbeafe', color: '#1d4ed8' },
+        COMMENT:          { background: '#cffafe', color: '#0e7490' },
+        PROJECT_ACTIVITY: { background: '#ede9fe', color: '#6d28d9' },
+    };
+
+    const s = styles[type] ?? { background: '#f1f5f9', color: '#475569' };
+
+    return (
+        <span
+            style={{
+                display:      'inline-block',
+                padding:      '4px 9px',
+                borderRadius: '999px',
+                fontSize:     '12px',
+                fontWeight:   700,
+                whiteSpace:   'nowrap',
+                ...s,
+            }}
+        >
+            {type ?? 'UNKNOWN'}
+        </span>
     );
 }

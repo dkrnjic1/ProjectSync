@@ -39,6 +39,7 @@ public class SecurityConfig {
                         // paths to internal network traffic only (not exposed externally).
                         .requestMatchers(HttpMethod.POST, "/api/notifications").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/notifications/batch").permitAll()
+                        .requestMatchers("/ws/**").permitAll()
 
                         // Every other request must be authenticated
                         .anyRequest().authenticated()

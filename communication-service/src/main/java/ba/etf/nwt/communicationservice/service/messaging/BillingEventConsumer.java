@@ -7,6 +7,7 @@ import ba.etf.nwt.communicationservice.dto.event.InvoiceStatusChangedEvent;
 import ba.etf.nwt.communicationservice.entity.Notification;
 import ba.etf.nwt.communicationservice.model.enums.NotificationType;
 import ba.etf.nwt.communicationservice.repository.NotificationRepository;
+import ba.etf.nwt.communicationservice.service.NotificationWebSocketSender;
 import ba.etf.nwt.communicationservice.service.ProjectCacheService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +45,7 @@ public class BillingEventConsumer {
 
     private final NotificationRepository notificationRepository;
     private final ProjectCacheService    projectCacheService;
+    private final NotificationWebSocketSender wsSender;          // ← NEW
 
     // ── Invoice created ───────────────────────────────────────────────────────
 
@@ -78,6 +80,8 @@ public class BillingEventConsumer {
 
         notificationRepository.save(notification);
 
+        wsSender.sendAll(List.of(notification));
+
         log.info(
                 "Created PROJECT_ACTIVITY notification for client {} on project {}",
                 event.getClientId(),
@@ -103,7 +107,9 @@ public class BillingEventConsumer {
         );
 
         // Recipient: LEAD only
-        saveNotifications(List.of(event.getOwnerUserId()), event.getProjectId(), message);
+        List<Notification> saved = saveNotifications(List.of(event.getOwnerUserId()), event.getProjectId(), message);
+
+        wsSender.sendAll(saved);    // ← push over WebSocket
 
         log.info("Created PROJECT_ACTIVITY notification for invoice status change " +
                 "(invoice {}, lead {})", event.getInvoiceId(), event.getOwnerUserId());
@@ -134,7 +140,7 @@ public class BillingEventConsumer {
 
     // ── Shared helper ─────────────────────────────────────────────────────────
 
-    private void saveNotifications(List<Long> recipientIds, Long projectId, String message) {
+    private List<Notification> saveNotifications(List<Long> recipientIds, Long projectId, String message) {
         List<Notification> notifications = new ArrayList<>();
         for (Long recipientId : recipientIds) {
             Notification n = new Notification();
@@ -145,6 +151,6 @@ public class BillingEventConsumer {
             n.setIsRead(false);
             notifications.add(n);
         }
-        notificationRepository.saveAll(notifications);
+        return notificationRepository.saveAll(notifications);
     }
 }

@@ -7,6 +7,7 @@ import ba.etf.nwt.communicationservice.dto.event.ProjectStatusChangedEvent;
 import ba.etf.nwt.communicationservice.entity.Notification;
 import ba.etf.nwt.communicationservice.model.enums.NotificationType;
 import ba.etf.nwt.communicationservice.repository.NotificationRepository;
+import ba.etf.nwt.communicationservice.service.NotificationWebSocketSender;
 import ba.etf.nwt.communicationservice.service.ProjectCacheService;
 import ba.etf.nwt.communicationservice.service.UserCacheService;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,8 @@ public class ProjectStatusChangedConsumer {
     private final ProjectCacheService    projectCacheService;
     private final ProjectServiceClient   projectServiceClient;
     private final UserCacheService userCacheService;
+    private final NotificationWebSocketSender wsSender;
+
 
     @RabbitListener(queues = RabbitMQConfig.PROJECT_STATUS_CHANGED_QUEUE)
     public void consume(ProjectStatusChangedEvent event) {
@@ -71,7 +74,9 @@ public class ProjectStatusChangedConsumer {
             notifications.add(n);
         }
 
-        notificationRepository.saveAll(notifications);
+        List<Notification> saved = notificationRepository.saveAll(notifications);
+
+        wsSender.sendAll(saved);
 
         log.info("Created {} PROJECT_ACTIVITY notifications for status change on project {}",
                 notifications.size(), event.getProjectId());

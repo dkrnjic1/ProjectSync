@@ -7,6 +7,7 @@ import ba.etf.nwt.communicationservice.dto.event.TaskAssignedEvent;
 import ba.etf.nwt.communicationservice.entity.Notification;
 import ba.etf.nwt.communicationservice.model.enums.NotificationType;
 import ba.etf.nwt.communicationservice.repository.NotificationRepository;
+import ba.etf.nwt.communicationservice.service.NotificationWebSocketSender;
 import ba.etf.nwt.communicationservice.service.ProjectCacheService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -23,6 +24,7 @@ public class TaskAssignedConsumer {
 
     private final RabbitTemplate rabbitTemplate;
     private final ProjectCacheService projectCacheService;
+    private final NotificationWebSocketSender wsSender;              // ← NEW
 
     @RabbitListener(
             queues = RabbitMQConfig.TASK_ASSIGNED_QUEUE
@@ -48,8 +50,12 @@ public class TaskAssignedConsumer {
 
             notification.setIsRead(false);
 
-            notificationRepository.save(notification);
+            Notification saved = notificationRepository.save(notification);
+
             log.info("Received TaskAssignedEvent for task {}", event.getTaskId());
+
+            wsSender.send(saved);
+
             rabbitTemplate.convertAndSend(
                     RabbitMQConfig.EXCHANGE,
                     RabbitMQConfig.NOTIFICATION_SUCCESS_KEY,
