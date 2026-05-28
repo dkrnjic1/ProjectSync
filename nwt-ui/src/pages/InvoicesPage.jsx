@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { apiRequest, normalizeList } from '../api/http.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { FeedbackToast } from '../components/FeedbackToast.jsx';
 import { Status } from '../components/Status.jsx';
 
 const invoiceStatuses = [
@@ -11,13 +12,6 @@ const invoiceStatuses = [
     'OVERDUE',
     'CANCELLED'
 ];
-
-const emptyInvoiceForm = {
-    projectId: '',
-    issueDate: '',
-    hourlyRate: '',
-    extraCosts: '0'
-};
 
 const emptyEditForm = {
     hourlyRate: '',
@@ -37,6 +31,19 @@ const emptyTimeEntryForm = {
     workDate: ''
 };
 
+function todayInputValue() {
+    return new Date().toISOString().slice(0, 10);
+}
+
+function createEmptyInvoiceForm() {
+    return {
+        projectId: '',
+        issueDate: todayInputValue(),
+        hourlyRate: '',
+        extraCosts: '0'
+    };
+}
+
 function formatDate(value) {
     if (!value) return 'N/A';
 
@@ -51,16 +58,12 @@ function formatMoney(value) {
     return number.toFixed(2);
 }
 
-function todayInputValue() {
-    return new Date().toISOString().slice(0, 10);
-}
-
 function normalizePage(data) {
     const content = normalizeList(data);
 
     return {
         content,
-        page: data?.number ?? 0,
+        page: data?.number ?? data?.page ?? 0,
         totalPages: data?.totalPages ?? 1,
         totalElements: data?.totalElements ?? content.length
     };
@@ -73,7 +76,7 @@ export function InvoicesPage() {
     const [projects, setProjects] = useState([]);
     const [users, setUsers] = useState([]);
 
-    const [invoiceForm, setInvoiceForm] = useState(emptyInvoiceForm);
+    const [invoiceForm, setInvoiceForm] = useState(() => createEmptyInvoiceForm());
     const [editForm, setEditForm] = useState(emptyEditForm);
     const [statusForm, setStatusForm] = useState(emptyStatusForm);
     const [timeEntryForm, setTimeEntryForm] = useState(emptyTimeEntryForm);
@@ -103,6 +106,46 @@ export function InvoicesPage() {
 
     const projectOptions = useMemo(() => normalizeList(projects), [projects]);
     const userOptions = useMemo(() => normalizeList(users), [users]);
+
+    const projectById = useMemo(() => {
+        const map = new Map();
+
+        projectOptions.forEach((project) => {
+            map.set(String(project.projectId), project);
+        });
+
+        return map;
+    }, [projectOptions]);
+
+    const userById = useMemo(() => {
+        const map = new Map();
+
+        userOptions.forEach((user) => {
+            map.set(String(user.userId), user);
+        });
+
+        return map;
+    }, [userOptions]);
+
+    function projectLabel(projectId) {
+        if (!projectId && projectId !== 0) return 'N/A';
+
+        const project = projectById.get(String(projectId));
+
+        return project?.name || `Project ${projectId}`;
+    }
+
+    function userLabel(userId) {
+        if (!userId && userId !== 0) return 'N/A';
+
+        const user = userById.get(String(userId));
+
+        if (String(userId) === String(auth?.userId) && auth?.email) {
+            return user?.fullName || user?.email || auth.email;
+        }
+
+        return user?.fullName || user?.email || `User ${userId}`;
+    }
 
     async function loadInvoices(nextPage = page, nextStatusFilter = statusFilter) {
         setLoading(true);
@@ -140,14 +183,14 @@ export function InvoicesPage() {
         const requests = [];
 
         if (role === 'ADMIN' || role === 'LEAD' || role === 'DEVELOPER') {
-            requests.push(apiRequest('/api/projects'));
+            requests.push(apiRequest('/api/projects?page=0&size=1000&sort=projectId,asc'));
         } else if (role === 'CLIENT') {
             requests.push(apiRequest(`/api/projects/client/${auth.userId}`));
+        } else {
+            requests.push(Promise.resolve([]));
         }
 
-        if (role === 'ADMIN') {
-            requests.push(apiRequest('/api/users'));
-        }
+        requests.push(apiRequest('/api/users'));
 
         const results = await Promise.allSettled(requests);
 
@@ -238,13 +281,13 @@ export function InvoicesPage() {
                 method: 'POST',
                 body: JSON.stringify({
                     projectId: Number(invoiceForm.projectId),
-                    issueDate: invoiceForm.issueDate,
+                    issueDate: invoiceForm.issueDate || todayInputValue(),
                     hourlyRate: Number(invoiceForm.hourlyRate),
                     extraCosts: Number(invoiceForm.extraCosts || 0)
                 })
             });
 
-            setInvoiceForm(emptyInvoiceForm);
+            setInvoiceForm(createEmptyInvoiceForm());
             setSuccess('Invoice created successfully.');
             await loadInvoices(0, statusFilter);
         } catch (err) {
@@ -357,7 +400,7 @@ export function InvoicesPage() {
                     invoiceId: Number(selectedInvoice.invoiceId),
                     hours: Number(timeEntryForm.hours),
                     description: timeEntryForm.description || null,
-                    workDate: timeEntryForm.workDate
+                    workDate: timeEntryForm.workDate || todayInputValue()
                 })
             });
 
@@ -373,6 +416,8 @@ export function InvoicesPage() {
 
     return (
         <div>
+            <FeedbackToast error={error} success={success} info={saving ? 'Saving changes...' : ''} />
+
             <div className="page-header">
                 <div>
                     <h2>Invoices</h2>
@@ -410,7 +455,7 @@ export function InvoicesPage() {
                                         <option value="">Select project</option>
                                         {projectOptions.map((project) => (
                                             <option key={project.projectId} value={project.projectId}>
-                                                #{project.projectId} - {project.name}
+                                                {project.name}
                                             </option>
                                         ))}
                                     </select>
@@ -535,7 +580,7 @@ export function InvoicesPage() {
                         {invoices.map((invoice) => (
                             <tr key={invoice.invoiceId}>
                                 <td>{invoice.invoiceId}</td>
-                                <td>{invoice.projectId}</td>
+                                <td>{projectLabel(invoice.projectId)}</td>
                                 <td>{formatDate(invoice.issueDate)}</td>
                                 <td>{invoice.totalHours ?? 0}</td>
                                 <td>{formatMoney(invoice.hourlyRate)}</td>
@@ -603,7 +648,7 @@ export function InvoicesPage() {
                         <div>
                             <h3>Invoice #{selectedInvoice.invoiceId}</h3>
                             <p className="small-text">
-                                Project #{selectedInvoice.projectId} · Issued {formatDate(selectedInvoice.issueDate)} · Status {selectedInvoice.status}
+                                {projectLabel(selectedInvoice.projectId)} · Issued {formatDate(selectedInvoice.issueDate)} · Status {selectedInvoice.status}
                             </p>
                         </div>
 
@@ -735,21 +780,18 @@ export function InvoicesPage() {
                             <form className="form-grid" style={{ marginBottom: 18 }} onSubmit={handleCreateTimeEntry}>
                                 <div className="grid grid-3">
                                     <div className="form-row">
-                                        <label>Project ID</label>
+                                        <label>Project</label>
                                         <input
-                                            name="projectId"
-                                            type="number"
-                                            value={timeEntryForm.projectId}
-                                            onChange={updateTimeEntryForm}
-                                            required
+                                            value={projectLabel(timeEntryForm.projectId || selectedInvoice.projectId)}
+                                            disabled
                                         />
                                     </div>
 
                                     <div className="form-row">
-                                        <label>User ID</label>
+                                        <label>User</label>
 
                                         {role === 'DEVELOPER' ? (
-                                            <input value={auth?.userId || ''} disabled />
+                                            <input value={userLabel(auth?.userId)} disabled />
                                         ) : userOptions.length > 0 ? (
                                             <select
                                                 name="userId"
@@ -760,7 +802,7 @@ export function InvoicesPage() {
                                                 <option value="">Select user</option>
                                                 {userOptions.map((user) => (
                                                     <option key={user.userId} value={user.userId}>
-                                                        #{user.userId} - {user.fullName || user.email}
+                                                        {user.fullName || user.email}
                                                     </option>
                                                 ))}
                                             </select>
@@ -836,8 +878,8 @@ export function InvoicesPage() {
                                 {(selectedInvoice.timeEntries || []).map((entry) => (
                                     <tr key={entry.timeEntryId}>
                                         <td>{entry.timeEntryId}</td>
-                                        <td>{entry.userId}</td>
-                                        <td>{entry.projectId}</td>
+                                        <td>{userLabel(entry.userId)}</td>
+                                        <td>{projectLabel(entry.projectId)}</td>
                                         <td>{entry.hours}</td>
                                         <td>{formatDate(entry.workDate)}</td>
                                         <td>

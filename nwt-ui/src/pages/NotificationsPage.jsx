@@ -8,6 +8,7 @@
 
 import { useNotifications }   from '../hooks/useNotifications.js';
 import { Status }             from '../components/Status.jsx';
+import { FeedbackToast } from '../components/FeedbackToast.jsx';
 
 export function NotificationsPage() {
     const {
@@ -23,6 +24,7 @@ export function NotificationsPage() {
     // ── Render ──────────────────────────────────────────────────────────────
     return (
         <div>
+            <FeedbackToast error={error} success={success} info={loading ? 'Loading notifications...' : ''} />
             <div className="page-header">
                 <div>
                     <h2>Notifications</h2>
