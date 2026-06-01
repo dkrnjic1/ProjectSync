@@ -9,8 +9,13 @@
 import { useNotifications }   from '../hooks/useNotifications.js';
 import { Status }             from '../components/Status.jsx';
 import { FeedbackToast } from '../components/FeedbackToast.jsx';
+import { useState, useEffect } from 'react';
+
 
 export function NotificationsPage() {
+
+    const [success, setSuccess] = useState('');
+
     const {
         notifications,
         unreadCount,
@@ -21,6 +26,16 @@ export function NotificationsPage() {
         error,
     } = useNotifications();
 
+    useEffect(() => {
+        if (!success) return;
+
+        const timer = setTimeout(() => {
+            setSuccess('');
+        }, 3000);
+
+        return () => clearTimeout(timer);
+    }, [success]);
+
     // ── Render ──────────────────────────────────────────────────────────────
     return (
         <div>
@@ -28,17 +43,16 @@ export function NotificationsPage() {
             <div className="page-header">
                 <div>
                     <h2>Notifications</h2>
-                    <p>
-                        Live updates via WebSocket — new notifications appear
-                        automatically without refreshing.
+                    <p className="small-text" >
+                        Everything that happened while you were away.
                     </p>
                 </div>
 
                 <div className="button-row">
-                    <button className="secondary-button" onClick={loadNotifications}>
-                        Refresh
-                    </button>
-                    <button className="primary-button" onClick={markAllAsRead}>
+                    <button className="primary-button" onClick={async () => {
+                        await markAllAsRead();
+                        setSuccess('All notifications marked as read.');
+                    }}>
                         Mark all as read
                     </button>
                 </div>
@@ -68,7 +82,6 @@ export function NotificationsPage() {
                     <table className="data-table">
                         <thead>
                         <tr>
-                            <th>ID</th>
                             <th>Type</th>
                             <th>Project</th>
                             <th>Message</th>
@@ -87,7 +100,6 @@ export function NotificationsPage() {
                                         : '#f0f7ff',
                                 }}
                             >
-                                <td>{notification.id}</td>
 
                                 <td>
                                     <NotificationTypeBadge type={notification.type} />
@@ -113,7 +125,10 @@ export function NotificationsPage() {
                                     {!notification.isRead ? (
                                         <button
                                             className="secondary-button"
-                                            onClick={() => markAsRead(notification.id)}
+                                            onClick={async () => {
+                                                await markAsRead(notification.id);
+                                                setSuccess('Notification marked as read.');
+                                            }}
                                         >
                                             Mark read
                                         </button>

@@ -24,7 +24,6 @@ export function AppLayout() {
                     <div className="brand-mark">NWT</div>
                     <div>
                         <h1>Task Manager</h1>
-                        <p>Microservices UI</p>
                     </div>
                 </div>
 

@@ -20,6 +20,7 @@ import { InvoicesPage } from './pages/InvoicesPage.jsx';
 
 import { NotificationToast } from './components/NotificationToast.jsx';
 import { useNotifications } from './hooks/useNotifications.js';
+import { MyTimeLogPage} from "./pages/MyTimeLogPage.jsx";
 
 import './styles.css';
 
@@ -42,7 +43,8 @@ const router = createBrowserRouter([
             { path: 'projects', element: <ProjectsPage /> },
             { path: 'tasks', element: <TasksPage /> },
             { path: 'notifications', element: <NotificationsPage /> },
-            { path: 'invoices', element: <InvoicesPage /> }
+            { path: 'invoices', element: <InvoicesPage /> },
+            { path: 'my-time-log', element: <MyTimeLogPage /> }
         ]
     },
 
